@@ -198,6 +198,14 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1
 .ord button{height:32px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
 .ord button:disabled{opacity:.3}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+.opt.wide{grid-column:1/-1}
+.mic-wrap{text-align:center;margin:6px 0 10px}
+.mic-wrap p{margin:8px 0 0}
+.mic{width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-grid;place-items:center}
+.mic svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mic.on{background:var(--danger);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px var(--accent-soft)}}
+.del-rec{display:block;margin:4px auto 0;color:var(--danger);font-size:14px;text-decoration:underline}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -338,6 +346,20 @@ function addToList(items,src){let added=0;for(const it of items){const ex=S.list
   if(ex){if(ex.q!=null&&it.q!=null)ex.q=roundQ(ex.q+it.q);continue}
   S.list.push({id:uid(),n:it.n,q:it.q??null,u:it.u||'',c:it.c||guess(it.n),src:src||'',done:false});added++}save();return added}
 let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,voiceBase='';
+function micStart(){
+  const s=ui.sheet,ta=document.getElementById('voiceText');if(ta)s.voiceText=ta.value;
+  voiceBase=s.voiceText?s.voiceText.trim()+' ':'';
+  rec=new SR();rec.lang='he-IL';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let fin='',int='';for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t+' ';else int+=t}
+    s.voiceText=(voiceBase+fin).trim();const t=document.getElementById('voiceText');if(t)t.value=(voiceBase+fin+int).trim()};
+  rec.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;s.recording=false;s.noVoice=true;
+    s.voiceErr=e.error==='not-allowed'?'אין הרשאה למיקרופון. אפשר לאשר אותה בהגדרות הדפדפן ולנסות שוב.':'ההקלטה הישירה לא עובדת כאן.';if(ui.sheet===s)renderSheet()};
+  rec.onend=()=>{if(ui.sheet===s&&s.recording){const t=document.getElementById('voiceText');if(t)s.voiceText=t.value;try{micStart()}catch(err){s.recording=false;renderSheet()}}};
+  s.recording=true;rec.start();renderSheet();
+}
+function micStop(){const s=ui.sheet;if(!s)return;s.recording=false;const t=document.getElementById('voiceText');if(t)s.voiceText=t.value;try{rec&&rec.stop()}catch(e){}}
 const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
 /* ---------- recipe pieces ---------- */
@@ -359,7 +381,7 @@ function recipeBody(r,mode,serv,withActions){
   <details class="sec"><summary>ערכים תזונתיים</summary>${nutHTML(r)}</details>
   ${withActions?`<div class="actions">
     ${inWeek?'<button class="btn ghost" disabled>כבר בשבוע ✓</button>':`<button class="btn" data-a="addWeek" data-v="${r.id}">בחרתי, הוסף לשבוע</button>`}
-    ${mode==='idea'?(saved?'<button class="btn ghost" disabled>נשמר במתכונים שלנו ✓</button>':`<button class="btn ghost" data-a="saveIdea" data-v="${r.id}">אהבנו, שמור למתכונים שלנו</button>`):''}
+    ${mode==='idea'?(saved?'<button class="btn ghost" disabled>נשמר במתכונים שלנו ✓</button>':`<button class="btn ghost" data-a="saveIdea" data-v="${r.id}">אהבנו, שמור למתכונים שלנו</button>`):`<button class="btn ghost" data-a="editRec" data-v="${r.id}">עריכת מתכון</button>`}
   </div>`:''}`;
 }
 function recipeCard(r,mode){
@@ -463,15 +485,17 @@ function sheetHTML(){
     const w=S.week[s.widx],r=find(w.id); title=esc(r.name);
     body=`<p class="lead" style="margin-top:-6px">${w.serv} מנות${r.time?' · '+r.time+' דק׳':''}</p>${recipeBody(r,'my',w.serv,false).replace('<h4>מצרכים</h4>',`<h4>מצרכים</h4>`)}`;
     if(isIdea(r.id)){const ing=scaleIng(r,w.serv);body=`<p class="lead" style="margin-top:-6px">${w.serv} מנות${r.time?' · '+r.time+' דק׳':''}</p><h4>מצרכים ל־${w.serv} מנות</h4><ul class="ing">${ing.map(i=>`<li><span>${esc(i.n)}</span><span class="q">${esc(qtyStr(i))}</span></li>`).join('')}</ul><details class="sec" open><summary>אופן הכנה</summary><ol class="steps">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details><details class="sec"><summary>ערכים תזונתיים</summary>${nutHTML(r)}</details>`}
+    else body+=`<div class="actions"><button class="btn ghost" data-a="editRec" data-v="${r.id}">עריכת מתכון</button></div>`;
   } else if(s.type==='order'){
     title='סדר המחלקות';
     body=`<p class="lead" style="margin-top:-6px">סדרו לפי המסלול שלכם בסופר, והרשימה תוצג באותו סדר.</p>
      ${S.order.map((c,i)=>`<div class="ord"><span>${CATS[c]}</span><button data-a="mv" data-v="${i}|-1" ${i?'':'disabled'} aria-label="הזז למעלה">▲</button><button data-a="mv" data-v="${i}|1" ${i<S.order.length-1?'':'disabled'} aria-label="הזז למטה">▼</button></div>`).join('')}
      <div class="sh-foot"><button class="btn full" data-a="close">סיום</button></div>`;
   } else if(s.type==='add'){
-    title='מתכון חדש';
+    title=s.editId?'עריכת מתכון':'מתכון חדש';
     if(s.step==='choose')body=`<p class="lead" style="margin-top:-6px">איך להוסיף? Claude יקרא את המתכון וימלא את הפרטים בשבילכם.</p>
      <div class="opts">
+      <button class="opt wide" data-a="addM" data-v="voice"><span class="ic" aria-hidden="true">🎙️</span><b>הקלטה קולית</b><span>ספרו את המתכון בקול, והוא ייכתב בשבילכם</span></button>
       <label class="opt"><input type="file" accept="image/*" id="photoIn" class="sr"><span class="ic" aria-hidden="true">📷</span><b>צילום</b><span>דף מתכון, מחברת או צילום מסך</span></label>
       <button class="opt" data-a="addM" data-v="link"><span class="ic" aria-hidden="true">🔗</span><b>קישור</b><span>מתכון מאתר, אינסטגרם או טיקטוק</span></button>
       <button class="opt" data-a="addM" data-v="text"><span class="ic" aria-hidden="true">📋</span><b>הדבקת טקסט</b><span>מוואטסאפ, מייל או פתק</span></button>
@@ -479,8 +503,18 @@ function sheetHTML(){
      </div>`;
     if(s.step==='link')body=`<label class="field">קישור למתכון<input type="url" id="linkIn" placeholder="https://…" dir="ltr"></label><button class="btn full" data-a="extract">קרא את המתכון</button>`;
     if(s.step==='text')body=`<label class="field">הדביקו כאן את המתכון<textarea id="textIn" placeholder="שם המתכון, מצרכים ואופן הכנה…"></textarea></label><button class="btn full" data-a="extract">קרא את המתכון</button>`;
+    if(s.step==='voice'){const ok=!!SR&&!s.noVoice;body=ok?`<p class="lead" style="margin-top:-6px">הקישו על המיקרופון וספרו: שם המתכון, המצרכים והכמויות, ואיך מכינים. אפשר לעצור ולהמשיך.</p>
+      <div class="mic-wrap"><button class="mic ${s.recording?'on':''}" data-a="mic" aria-label="${s.recording?'עצור הקלטה':'התחל הקלטה'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <p id="micStatus" class="muted small">${s.recording?'מקליט… הקישו שוב כדי לעצור':s.voiceText?'ההקלטה נעצרה. אפשר להמשיך להקליט או לתקן את הטקסט.':'מוכן להקלטה'}</p></div>
+      <label class="field">מה שנקלט<textarea id="voiceText" placeholder="הטקסט יופיע כאן תוך כדי דיבור…">${esc(s.voiceText||'')}</textarea></label>
+      <button class="btn full" data-a="extractVoice">צור מתכון מההקלטה</button>`
+     :`<div class="ai-note">${s.voiceErr||'הקלטה ישירה לא נתמכת בדפדפן הזה.'} אפשר להקיש על סמל המיקרופון במקלדת של הטלפון ולהכתיב לתוך התיבה.</div>
+      <label class="field">הכתיבו או הקלידו את המתכון<textarea id="voiceText" placeholder="שם המתכון, מצרכים ואופן הכנה…">${esc(s.voiceText||'')}</textarea></label>
+      <button class="btn full" data-a="extractVoice">צור מתכון מהטקסט</button>`}
     if(s.step==='loading')body=`<div class="loading"><div class="spin"></div><p>Claude קורא את המתכון…</p></div>`;
-    if(s.step==='review'){const d=s.draft;body=`${d.ai?'<div class="ai-note">זה מה ש־Claude מצא (בדוגמה: מתכון קבוע לתצוגה). בדקו ותקנו לפני השמירה.</div>':''}
+    if(s.step==='review'){const d=s.draft;body=`${d.ai===true?'<div class="ai-note">זה מה ש־Claude מצא (בדוגמה: מתכון קבוע לתצוגה). בדקו ותקנו לפני השמירה.</div>':''}
+     ${d.ai==='voice'?'<div class="ai-note">ההקלטה הוכנסה לאופן ההכנה. בגרסה עם Claude המצרכים, הכמויות והשלבים יופרדו אוטומטית. בינתיים העבירו את המצרכים לשדה שלהם, אחד בכל שורה.</div>':''}
+     ${s.editId?'<p class="lead" style="margin-top:-6px">שנו מצרכים, כמויות או שלבים. כל מצרך בשורה נפרדת, למשל: 2 כוסות אורז.</p>':''}
      <form id="recForm">
       <label class="field">שם המתכון<input id="f-name" value="${esc(d.name)}" required></label>
       <div class="frow2"><label class="field">קטגוריה<select id="f-cat">${RCATS.map(c=>`<option ${c===d.cat?'selected':''}>${c}</option>`).join('')}</select></label>
@@ -488,7 +522,8 @@ function sheetHTML(){
       <label class="field">זמן הכנה (דקות)<input id="f-time" type="number" min="0" value="${d.time||''}" inputmode="numeric"></label>
       <label class="field">מצרכים, אחד בכל שורה<textarea id="f-ing" placeholder="1 ק״ג חזה עוף&#10;2 כוסות אורז">${esc(d.ing)}</textarea></label>
       <label class="field">אופן הכנה, שלב בכל שורה<textarea id="f-steps">${esc(d.steps)}</textarea></label>
-      <div class="sh-foot"><button class="btn full" type="submit">שמור במתכונים שלנו</button></div>
+      ${s.editId?`<button type="button" class="del-rec" data-a="delRec" data-v="${s.editId}">${s.confirmDel?'בטוח? הקישו שוב כדי למחוק את המתכון':'מחיקת המתכון'}</button>`:''}
+      <div class="sh-foot"><button class="btn full" type="submit">${s.editId?'שמור שינויים':'שמור במתכונים שלנו'}</button></div>
      </form>`}
   }
   return`<div class="scrim" data-a="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="in"><div class="grab"></div>
@@ -531,7 +566,21 @@ const A={
  ck(i){const s=ui.sheet.checked;i=+i;s.has(i)?s.delete(i):s.add(i);const y=document.querySelector('.sheet').scrollTop;renderSheet();document.querySelector('.sheet').scrollTop=y},
  ingAdd(){const w=S.week[ui.sheet.widx],r=find(w.id),ing=isIdea(r.id)?scaleIng(r,w.serv):r.ing;
    const n=addToList([...ui.sheet.checked].map(i=>ing[i]),r.name);ui.sheet=null;render();toast(n?`נוספו ${n} פריטים לרשימת הקניות`:'הפריטים כבר ברשימה, הכמויות עודכנו')},
- close(){ui.sheet=null;renderSheet()},
+ close(){if(ui.sheet&&ui.sheet.recording){ui.sheet.recording=false;try{rec.abort()}catch(e){}}ui.sheet=null;renderSheet()},
+ mic(){const s=ui.sheet;if(s.recording){micStop();renderSheet();return}
+   try{micStart()}catch(e){s.recording=false;s.noVoice=true;s.voiceErr='לא הצלחנו להפעיל את המיקרופון.';renderSheet()}},
+ extractVoice(){const s=ui.sheet,t=document.getElementById('voiceText');const text=(t?t.value:s.voiceText||'').trim();
+   if(!text){toast('עוד לא נקלט טקסט');return}
+   if(s.recording){s.recording=false;try{rec.abort()}catch(e){}}
+   s.step='loading';renderSheet();
+   setTimeout(()=>{if(ui.sheet!==s)return;s.step='review';
+     s.draft={ai:'voice',name:'',cat:'אחר',serv:4,time:'',ing:'',steps:text.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean).join('\n')};renderSheet()},1200)},
+ editRec(id){const r=S.my.find(x=>x.id===id);if(!r)return;
+   ui.sheet={type:'add',step:'review',editId:id,draft:{name:r.name,cat:r.cat,serv:r.serv,time:r.time||'',
+     ing:r.ing.map(i=>[qtyStr(i),i.n].filter(Boolean).join(' ')).join('\n'),steps:r.steps.join('\n')}};renderSheet()},
+ delRec(id){if(!ui.sheet.confirmDel){ui.sheet.confirmDel=true;renderSheet();return}
+   const r=S.my.find(x=>x.id===id);S.my=S.my.filter(x=>x.id!==id);S.week=S.week.filter(w=>w.id!==id);save();
+   ui.sheet=null;ui.open=null;render();toast(`${r?r.name:'המתכון'} נמחק`)},
  tick(id){const it=S.list.find(i=>i.id===id);it.done=!it.done;save();render()},
  del(id){const it=S.list.find(i=>i.id===id);S.list=S.list.filter(i=>i.id!==id);save();render();toast(`${it.n} הוסר`)},
  bought(){ui.boughtOpen=!ui.boughtOpen;render()},
@@ -548,6 +597,7 @@ const A={
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;e.preventDefault();A[t.dataset.a]?.(t.dataset.v,t)});
 document.addEventListener('input',e=>{
+  if(e.target.id==='voiceText'&&ui.sheet&&!ui.sheet.recording)ui.sheet.voiceText=e.target.value;
   if(e.target.id==='q'){ui.q=e.target.value;document.getElementById('mylist').innerHTML=myList()}
   if(e.target.id==='addInput'){const v=e.target.value.trim();const g=document.getElementById('guess');
     if(!v){g.textContent='';return}const p=parseLine(v+' ');g.textContent=`יתווסף למחלקה: ${CATS[guess(p.n||v)]}${p.q!=null?` · כמות: ${qtyStr(p)}`:''}`}
@@ -562,7 +612,10 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='stForm'){const v=document.getElementById('stInput').value.trim();if(!v)return;S.staples.push({n:v,c:guess(v)});save();render();document.getElementById('stInput').focus()}
   if(f.id==='recForm'){const g=id=>document.getElementById(id).value.trim();const name=g('f-name');if(!name)return;
     const ing=g('f-ing').split('\n').map(s=>s.trim()).filter(Boolean).map(l=>{const p=parseLine(l);return{...p,c:guess(p.n)}});
-    const r={id:'m'+uid(),name,cat:g('f-cat'),serv:+g('f-serv')||4,time:+g('f-time')||null,ing,steps:g('f-steps').split('\n').map(s=>s.trim()).filter(Boolean),nut:ui.sheet.draft.ai?SAMPLE.nut:null};
+    const fields={name,cat:g('f-cat'),serv:+g('f-serv')||4,time:+g('f-time')||null,ing,steps:g('f-steps').split('\n').map(s=>s.trim()).filter(Boolean)};
+    if(ui.sheet.editId){const r=S.my.find(x=>x.id===ui.sheet.editId);Object.assign(r,fields);S.week.forEach(w=>{if(w.id===r.id)w.serv=r.serv});
+      save();ui.sheet=null;ui.open=r.id;render();toast('השינויים נשמרו');return}
+    const r={id:'m'+uid(),...fields,nut:ui.sheet.draft.ai===true?SAMPLE.nut:null};
     S.my.unshift(r);save();ui.sheet=null;ui.tab='my';ui.open=r.id;ui.q='';render();scrollTo(0,0);toast('המתכון נשמר')}
 });
 render();
