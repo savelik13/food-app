@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E6A4E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="מה מבשלים">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;-webkit-text-size-adjust:100%}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<title>מה מבשלים</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+/* Layout: one phone column, sticky header, fixed bottom tab bar, bottom sheets for flows. Herb green + saffron on a sage-tinted ground. */
+:root{
+  --bg:#F2F5F0; --surface:#FFFFFF; --ink:#1E2A22; --muted:#647268; --line:#DCE3D9;
+  --accent:#2E6A4E; --accent-ink:#FFFFFF; --accent-soft:#E1EEE5;
+  --warm:#C9821F; --warm-soft:#FBF0DB; --danger:#B4452F; --scrim:rgba(20,30,24,.45);
+  --f-display:"Secular One","Heebo",system-ui,sans-serif;
+  --f-body:"Heebo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131A15; --surface:#1B241E; --ink:#E7EDE8; --muted:#9AA89F; --line:#2B362E;
+  --accent:#72C298; --accent-ink:#0D1A12; --accent-soft:#213429;
+  --warm:#F0B35A; --warm-soft:#3A2F1B; --danger:#E58068; --scrim:rgba(0,0,0,.6); color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#131A15; --surface:#1B241E; --ink:#E7EDE8; --muted:#9AA89F; --line:#2B362E;
+  --accent:#72C298; --accent-ink:#0D1A12; --accent-soft:#213429;
+  --warm:#F0B35A; --warm-soft:#3A2F1B; --danger:#E58068; --scrim:rgba(0,0,0,.6); color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;direction:rtl;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.app{max-width:520px;margin:0 auto}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px 10px}
+.brand{font-family:var(--f-display);font-size:26px;line-height:1;color:var(--accent);margin:0}
+.hbtn{font-size:14px;font-weight:500;color:var(--accent);background:var(--accent-soft);padding:8px 14px;border-radius:999px}
+.demo{font-size:13px;color:var(--ink);background:var(--warm-soft);border-radius:10px;padding:8px 12px;margin-bottom:14px}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+h2{font-family:var(--f-display);font-weight:400;font-size:24px;margin:4px 0 2px;text-wrap:balance}
+h3{font-size:15px;font-weight:700;margin:0}
+h4{font-size:14px;font-weight:700;margin:14px 0 6px;color:var(--muted);letter-spacing:.02em}
+.lead{color:var(--muted);margin:0 0 14px;font-size:15px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+
+/* recipe cards */
+.rc-head{display:grid;grid-template-columns:48px 1fr 20px;gap:12px;align-items:center;width:100%;text-align:right;padding:12px}
+.tile{width:48px;height:48px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;font-size:24px}
+.rc-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rc-name{font-weight:700;font-size:16px}
+.meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:500}
+.tag.warm{background:var(--warm-soft);color:var(--warm)}
+.tag.ok{background:var(--accent);color:var(--accent-ink)}
+.chev{width:20px;height:20px;color:var(--muted);transition:transform .2s}
+.open .chev{transform:rotate(180deg)}
+.rc-body{padding:0 14px 14px;border-top:1px solid var(--line)}
+ul.ing{list-style:none;margin:0;padding:0}
+ul.ing li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+ul.ing li:last-child{border-bottom:0}
+.q{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+details.sec{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+details.sec summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);padding:6px 0;list-style:none;display:flex;justify-content:space-between}
+details.sec summary::after{content:"+";font-size:18px;line-height:1}
+details.sec[open] summary::after{content:"−"}
+ol.steps{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:8px}
+.nut{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.kcal{background:var(--warm-soft);border-radius:12px;padding:10px 12px;text-align:center;min-width:92px}
+.kcal b{display:block;font-family:var(--f-display);font-weight:400;font-size:28px;color:var(--warm);line-height:1.1}
+.kcal span{font-size:12px;color:var(--muted)}
+dl.nv{margin:0;display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px}
+dl.nv dt{color:var(--muted)} dl.nv dd{margin:0;font-variant-numeric:tabular-nums}
+dl.nv .sub{padding-inline-start:10px;font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{background:var(--accent);color:var(--accent-ink);font-weight:500;padding:10px 16px;border-radius:12px;font-size:15px}
+.btn.ghost{background:var(--accent-soft);color:var(--accent)}
+.btn.sm{padding:7px 12px;font-size:14px;border-radius:10px}
+.btn.full{width:100%;padding:14px}
+.btn:disabled{opacity:.6;cursor:default}
+.serv{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.serv button{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:20px;line-height:1}
+.serv b{min-width:24px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+
+.search input,.add input,.field input,.field textarea,.field select,.st-form input,.sheet input[type=url],.sheet textarea{
+  width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:16px}
+.search{margin-bottom:12px}
+
+/* ideas */
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;margin-bottom:10px;color:var(--muted)}
+.crumbs button{color:var(--accent);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cat{padding:16px 14px;text-align:right;display:flex;flex-direction:column;gap:6px}
+.cat .ic{font-size:30px}
+.cat b{font-size:17px}
+.filters{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.more{margin-top:14px;width:100%;padding:12px;border:1px dashed var(--accent);border-radius:12px;color:var(--accent);font-weight:500}
+
+/* week */
+.sum{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.pill{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+.wk{padding:12px;display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center}
+.wk .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.empty{text-align:center;padding:36px 16px}
+.empty .ic{font-size:40px}
+
+/* list */
+.add{display:flex;gap:8px}
+.add .btn{flex:none}
+#guess{min-height:20px;margin:4px 2px 10px}
+.staples{padding:12px;margin-bottom:16px}
+.st-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.st-head button{font-size:14px;color:var(--accent);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip.listed{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.st-form{display:flex;gap:8px;margin-top:10px}
+.grp{margin-bottom:14px}
+.grp h3{display:flex;gap:8px;align-items:center;margin:0 2px 6px;color:var(--muted);font-size:14px}
+.count{font-size:12px;background:var(--line);color:var(--ink);border-radius:999px;padding:0 8px}
+ul.items{list-style:none;margin:0;padding:0}
+.item{display:grid;grid-template-columns:28px 1fr 92px 28px;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--accent-ink)}
+.done .ck{background:var(--accent);border-color:var(--accent)}
+.done .ck::after{content:"✓";font-size:14px}
+.it-txt{min-width:0;display:flex;flex-direction:column}
+.it-txt small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.done .it-txt span{text-decoration:line-through;color:var(--muted)}
+.qty{width:100%;border:1px solid transparent;background:var(--bg);border-radius:8px;padding:4px 6px;font-size:14px;color:var(--muted);text-align:center}
+.qty:focus{border-color:var(--accent);background:var(--surface);color:var(--ink)}
+.x{width:28px;height:28px;border-radius:8px;color:var(--muted);font-size:14px}
+.x:hover{color:var(--danger)}
+.bought-h{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 6px}
+.bought-h button{font-size:14px;color:var(--accent);font-weight:500}
+.reset{display:block;margin:28px auto 0;font-size:13px;color:var(--muted);text-decoration:underline}
+
+/* tab bar */
+nav.tabs{position:fixed;inset:auto 0 0 0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;font-size:12px;color:var(--muted);position:relative}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;top:4px;inset-inline-end:calc(50% - 22px);background:var(--warm);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 4px;font-weight:700}
+
+/* sheets */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:21;background:var(--surface);border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet .in{max-width:520px;margin:0 auto}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+.sh-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:10px}
+.sh-head h2{margin:0}
+.close{width:36px;height:36px;border-radius:50%;background:var(--bg);font-size:16px;flex:none}
+.irow{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);width:100%;text-align:right}
+.irow .box{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;color:var(--accent-ink);font-size:14px}
+.irow.on .box{background:var(--accent);border-color:var(--accent)}
+.irow.on .box::after{content:"✓"}
+.irow.st{opacity:.6}
+.irow .tag{margin-inline-start:6px}
+.sub-h{margin:16px 4px 2px;font-size:13px;color:var(--muted);font-weight:700}
+.sh-foot{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));background:var(--surface);padding-top:12px;padding-bottom:4px;margin-top:8px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{display:flex;flex-direction:column;gap:4px;padding:16px 14px;border:1px solid var(--line);border-radius:14px;text-align:right;cursor:pointer;background:var(--bg)}
+.opt .ic{font-size:26px} .opt b{font-size:16px} .opt span{font-size:13px;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.field textarea{min-height:120px;resize:vertical;line-height:1.6}
+.frow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ai-note{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.loading{text-align:center;padding:40px 0}
+.spin{width:36px;height:36px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);margin:0 auto 12px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ord{display:grid;grid-template-columns:1fr 36px 36px;gap:6px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.ord button{height:32px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+.ord button:disabled{opacity:.3}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="app" dir="rtl" lang="he">
+  <header class="top">
+    <h1 class="brand">מה מבשלים?</h1>
+    <div id="hact"></div>
+  </header>
+  <div class="demo">אב־טיפוס לתצוגה: המתכונים לדוגמה, והשינויים נשמרים רק בטלפון הזה.</div>
+  <main id="main"></main>
+</div>
+<nav class="tabs" dir="rtl" aria-label="ניווט"><div class="in" id="tabs"></div></nav>
+<div id="sheetRoot" dir="rtl" lang="he"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+/* ---------- reference data ---------- */
+const CATS={veg:'ירקות ופירות',meat:'בשר, עוף ודגים',dairy:'חלב וביצים',bakery:'לחם ומאפים',dry:'יבשים ושימורים',spice:'תבלינים, שמנים ורטבים',frozen:'קפואים',drink:'משקאות',clean:'ניקיון ובית',hyg:'טואלטיקה',other:'אחר'};
+const ICON={'עוף':'🍗','בקר':'🥩','הודו':'🦃','דגים':'🐟','צמחוני':'🥦','קטניות':'🫘','פסטה':'🍝','מרקים':'🍲','ביצים':'🍳','אחר':'🍽️'};
+const RCATS=['עוף','בקר','הודו','דגים','צמחוני','קטניות','פסטה','מרקים','ביצים','אחר'];
+const NUTL=[['חלבון','גר׳'],['שומן','גר׳'],['מתוכו שומן רווי','גר׳',1],['פחמימות','גר׳'],['מתוכן סוכרים','גר׳',1],['סיבים תזונתיים','גר׳'],['נתרן','מ״ג']];
+const R=(id,name,cat,time,serv,ing,steps,nut,x={})=>({id,name,cat,time,serv,ing:ing.map(([n,q,u,c])=>({n,q,u,c})),steps,nut,...x});
+
+const MY=[
+R('r1','שניצל עוף','עוף',40,4,[['חזה עוף',1,'ק״ג','meat'],['ביצים',3,'יח׳','dairy'],['פירורי לחם',2,'כוס','dry'],['קמח',1,'כוס','dry'],['שמן',1,'כוס','spice'],['מלח',null,'','spice'],['פלפל שחור',null,'','spice'],['לימון',1,'יח׳','veg']],
+ ['לפרוס את החזה לפרוסות דקות ולהשטיח בפטיש.','לתבל במלח ופלפל.','להעביר כל פרוסה בקמח, אחר כך בביצה טרופה ולבסוף בפירורי לחם.','לטגן בשמן חם 3–4 דקות מכל צד עד הזהבה.','להניח על נייר סופג ולהגיש עם פלחי לימון.'],[520,42,26,4,30,2,1.5,620]),
+R('r2','מרק עוף','מרקים',120,6,[['כרעי עוף',1,'ק״ג','meat'],['גזר',3,'יח׳','veg'],['סלרי',2,'גבעולים','veg'],['בצל',2,'יח׳','veg'],['קישוא',2,'יח׳','veg'],['תפוחי אדמה',2,'יח׳','veg'],['שמיר',1,'צרור','veg'],['אבקת מרק',2,'כף','spice'],['מלח',null,'','spice'],['פלפל שחור',null,'','spice']],
+ ['לשים את העוף בסיר גדול, לכסות במים ולהביא לרתיחה. לקפות את הקצף.','להוסיף את הירקות חתוכים גס ואת אבקת המרק.','לבשל על אש נמוכה כשעה וחצי.','להוסיף שמיר בעשר הדקות האחרונות ולתבל.'],[310,28,12,3,22,6,4,780]),
+R('r3','קציצות ברוטב עגבניות','בקר',60,5,[['בשר בקר טחון',1,'ק״ג','meat'],['בצל',2,'יח׳','veg'],['ביצים',1,'יח׳','dairy'],['פירורי לחם',0.5,'כוס','dry'],['פטרוזיליה',1,'צרור','veg'],['שום',4,'שיניים','veg'],['רסק עגבניות',1,'קופסה','dry'],['עגבניות מרוסקות',1,'קופסה','dry'],['פפריקה',1,'כפית','spice'],['כמון',1,'כפית','spice'],['מלח',null,'','spice']],
+ ['לערבב בשר, בצל מגורר, ביצה, פירורים, פטרוזיליה קצוצה ותבלינים.','ליצור קציצות בגודל כדור פינג־פונג.','בסיר רחב לטגן שום, להוסיף רסק, עגבניות מרוסקות וכוס מים.','להכניס את הקציצות לרוטב ולבשל 40 דקות על אש נמוכה.'],[480,36,28,10,18,8,3,690]),
+R('r4','עוף בתנור עם תפוחי אדמה','עוף',75,4,[['שוקיים',8,'יח׳','meat'],['תפוחי אדמה',1,'ק״ג','veg'],['בצל',2,'יח׳','veg'],['שום',1,'ראש','veg'],['רוזמרין',1,'צרור','veg'],['שמן זית',3,'כף','spice'],['פפריקה',1,'כף','spice'],['מלח',null,'','spice']],
+ ['לחמם תנור ל־200 מעלות.','לחתוך תפוחי אדמה ובצל לרבעים ולפזר בתבנית.','לשפשף את השוקיים בשמן זית, פפריקה, שום ומלח ולהניח מעל.','לאפות כשעה, עד שהעור פריך ותפוחי האדמה רכים.'],[560,38,30,7,34,3,4,540]),
+R('r5','שקשוקה','ביצים',30,3,[['עגבניות',6,'יח׳','veg'],['פלפל אדום',2,'יח׳','veg'],['בצל',1,'יח׳','veg'],['שום',3,'שיניים','veg'],['ביצים',6,'יח׳','dairy'],['רסק עגבניות',1,'כף','dry'],['פפריקה',1,'כפית','spice'],['כמון',1,'כפית','spice'],['לחם',1,'יח׳','bakery']],
+ ['לטגן בצל ופלפל במחבת רחבה עד שמתרככים, ולהוסיף שום.','להוסיף עגבניות קצוצות, רסק ותבלינים ולבשל 15 דקות.','לפתוח גומות ברוטב, לשבור לתוכן ביצים ולכסות.','לבשל עד שהחלבון מתייצב ולהגיש עם לחם.'],[340,19,18,5,24,12,6,560]),
+R('r6','פסטה ברוטב שמנת ופטריות','פסטה',25,4,[['פסטה',500,'גרם','dry'],['פטריות',2,'סלסלה','veg'],['שמנת לבישול',1,'מיכל','dairy'],['פרמזן',100,'גרם','dairy'],['שום',3,'שיניים','veg'],['חמאה',2,'כף','dairy'],['מלח',null,'','spice'],['פלפל שחור',null,'','spice']],
+ ['לבשל את הפסטה לפי ההוראות על האריזה.','במחבת להמיס חמאה ולטגן שום ופטריות פרוסות עד הזהבה.','להוסיף שמנת ופרמזן ולבשל 5 דקות עד שהרוטב מסמיך.','לערבב עם הפסטה ולתבל.'],[690,22,32,18,78,5,4,480]),
+];
+
+const TREE=[
+ {k:'meat',name:'בשר',ic:'🥩',ch:[{k:'chicken',name:'עוף',ic:'🍗'},{k:'beef',name:'בקר',ic:'🥩'},{k:'turkey',name:'הודו',ic:'🦃'}]},
+ {k:'fish',name:'דגים',ic:'🐟',note:'ללא טונה',ch:[{k:'salmon',name:'סלמון',ic:'🐟'},{k:'white',name:'דג לבן',ic:'🐠'}]},
+ {k:'veggie',name:'צמחוני',ic:'🥦',ch:[{k:'legumes',name:'קטניות',ic:'🫘'},{k:'pasta',name:'פסטה',ic:'🍝'},{k:'eggs',name:'ביצים',ic:'🍳'}]},
+ {k:'soup',name:'מרקים',ic:'🍲'},
+];
+const I=(id,leaf,cat,name,time,diff,keeps,ing,steps,nut)=>R(id,name,cat,time,4,ing,steps,nut,{leaf,diff,keeps});
+const IDEAS=[
+I('i1','chicken','עוף','פרגיות בסילאן ושומשום',35,'קל',true,[['פרגיות',1,'ק״ג','meat'],['סילאן',3,'כף','spice'],['רוטב סויה',2,'כף','spice'],['שום',3,'שיניים','veg'],['שומשום',2,'כף','dry'],['בצל ירוק',3,'גבעולים','veg']],
+ ['לערבב סילאן, סויה ושום כתוש ולהשרות את הפרגיות 15 דקות.','לסדר בתבנית ולאפות 25 דקות ב־200 מעלות.','לפזר שומשום ובצל ירוק קצוץ לפני ההגשה.'],[430,38,20,5,22,18,1,820]),
+I('i2','chicken','עוף','עוף בקארי וחלב קוקוס',45,'קל',true,[['חזה עוף',800,'גרם','meat'],['חלב קוקוס',1,'קופסה','dry'],['בצל',1,'יח׳','veg'],['אבקת קארי',2,'כף','spice'],['ג׳ינג׳ר',1,'יח׳','veg'],['אורז',1.5,'כוס','dry']],
+ ['לטגן בצל וג׳ינג׳ר מגורר, להוסיף קארי ולערבב דקה.','להוסיף קוביות עוף, להשחים ולשפוך את חלב הקוקוס.','לבשל 20 דקות על אש נמוכה ולהגיש עם אורז.'],[520,40,24,15,36,4,3,610]),
+I('i3','chicken','עוף','קציצות עוף ברוטב לימון',50,'בינוני',true,[['עוף טחון',1,'ק״ג','meat'],['לימון',2,'יח׳','veg'],['פטרוזיליה',1,'צרור','veg'],['שום',4,'שיניים','veg'],['ביצים',1,'יח׳','dairy'],['פירורי לחם',0.5,'כוס','dry'],['כורכום',1,'כפית','spice']],
+ ['לערבב עוף טחון, ביצה, פירורים, פטרוזיליה ושום וליצור קציצות.','להשחים את הקציצות קלות במחבת.','להוסיף מיץ לימון, כורכום וכוס מים ולבשל 25 דקות.'],[380,34,18,4,16,3,2,540]),
+I('i4','beef','בקר','צלי בקר בבישול ארוך',180,'בינוני',true,[['צלי כתף',1.5,'ק״ג','meat'],['בצל',3,'יח׳','veg'],['גזר',3,'יח׳','veg'],['יין אדום',1,'כוס','drink'],['שום',6,'שיניים','veg'],['עלי דפנה',3,'יח׳','spice']],
+ ['להשחים את הנתח מכל הצדדים בסיר כבד.','להוסיף בצל, גזר, שום, יין ועלי דפנה ולכסות.','לבשל 2.5–3 שעות על אש נמוכה עד שהבשר רך.'],[540,48,32,12,10,5,2,520]),
+I('i5','beef','בקר','מוקפץ בקר וירקות',25,'קל',false,[['סינטה',600,'גרם','meat'],['פלפל אדום',2,'יח׳','veg'],['ברוקולי',1,'יח׳','veg'],['רוטב סויה',3,'כף','spice'],['ג׳ינג׳ר',1,'יח׳','veg'],['אטריות ביצים',250,'גרם','dry']],
+ ['לבשל את האטריות ולסנן.','להקפיץ רצועות בקר על אש גבוהה 2 דקות ולהוציא.','להקפיץ ירקות וג׳ינג׳ר, להחזיר בשר ואטריות ולהוסיף סויה.'],[560,36,20,6,58,7,4,960]),
+I('i6','turkey','הודו','שווארמה הודו במחבת',30,'קל',true,[['פרגיות הודו',800,'גרם','meat'],['בצל',2,'יח׳','veg'],['תבלין שווארמה',2,'כף','spice'],['פיתות',8,'יח׳','bakery'],['טחינה',1,'כוס','dry'],['מלפפון',3,'יח׳','veg']],
+ ['לפרוס את ההודו לרצועות ולתבל.','לטגן בצל עד שמזהיב ולהוסיף את ההודו ל־10 דקות.','להגיש בפיתה עם טחינה וסלט מלפפונים.'],[610,44,26,5,48,4,5,880]),
+I('i7','salmon','דגים','סלמון בתנור עם עשבי תיבול',25,'קל',false,[['פילה סלמון',800,'גרם','meat'],['לימון',1,'יח׳','veg'],['שמיר',1,'צרור','veg'],['שום',2,'שיניים','veg'],['שמן זית',2,'כף','spice']],
+ ['לחמם תנור ל־200 מעלות.','למרוח על הסלמון שמן זית, שום, שמיר קצוץ ומיץ לימון.','לאפות 15–18 דקות.'],[420,40,26,5,2,0.5,0.5,380]),
+I('i8','salmon','דגים','סלמון בטריאקי עם אורז',35,'קל',true,[['פילה סלמון',800,'גרם','meat'],['רוטב טריאקי',4,'כף','spice'],['אורז',1.5,'כוס','dry'],['שומשום',1,'כף','dry'],['בצל ירוק',3,'גבעולים','veg']],
+ ['לבשל את האורז.','להבריש את הסלמון בטריאקי ולאפות 15 דקות ב־200 מעלות.','לפזר שומשום ובצל ירוק ולהגיש על האורז.'],[580,42,22,4,52,10,1,720]),
+I('i9','white','דגים','דניס בחריימה',40,'בינוני',true,[['פילה דניס',4,'יח׳','meat'],['רסק עגבניות',2,'כף','dry'],['פלפל אדום',1,'יח׳','veg'],['שום',6,'שיניים','veg'],['פפריקה חריפה',1,'כפית','spice'],['כוסברה',1,'צרור','veg']],
+ ['לטגן שום ופלפל, להוסיף רסק, פפריקה וחצי כוס מים.','להניח את הדגים ברוטב ולבשל מכוסה 15 דקות.','לפזר כוסברה קצוצה.'],[330,34,16,3,10,5,2,560]),
+I('i10','legumes','קטניות','מג׳דרה',50,'קל',true,[['עדשים חומות',1,'כוס','dry'],['אורז',1,'כוס','dry'],['בצל',3,'יח׳','veg'],['כמון',1,'כפית','spice'],['שמן',4,'כף','spice'],['יוגורט',1,'מיכל','dairy']],
+ ['לבשל את העדשים 15 דקות.','להוסיף אורז, כמון ומים ולבשל עד שהאורז מוכן.','לטגן בצל עד שמשחים, לפזר מעל ולהגיש עם יוגורט.'],[450,16,14,2,66,4,10,420]),
+I('i11','legumes','קטניות','תבשיל חומוס ובטטה',45,'קל',true,[['חומוס בקופסה',2,'קופסה','dry'],['בטטה',2,'יח׳','veg'],['עגבניות מרוסקות',1,'קופסה','dry'],['בצל',1,'יח׳','veg'],['כורכום',1,'כפית','spice'],['תרד',200,'גרם','veg']],
+ ['לטגן בצל, להוסיף כורכום וקוביות בטטה.','להוסיף חומוס ועגבניות ולבשל 25 דקות.','לקפל פנימה את התרד בסוף.'],[390,15,9,1,62,12,14,640]),
+I('i12','pasta','פסטה','פסטה ברוטב עגבניות ובזיליקום',20,'קל',true,[['פסטה',500,'גרם','dry'],['עגבניות מרוסקות',1,'קופסה','dry'],['שום',4,'שיניים','veg'],['בזיליקום',1,'צרור','veg'],['פרמזן',80,'גרם','dairy']],
+ ['לבשל את הפסטה.','לטגן שום, להוסיף עגבניות ולבשל 10 דקות.','לערבב עם הפסטה, בזיליקום ופרמזן.'],[540,19,12,4,88,8,6,450]),
+I('i13','pasta','פסטה','פסטה בתנור עם גבינות',45,'בינוני',true,[['פסטה פנה',500,'גרם','dry'],['גבינה צהובה',200,'גרם','dairy'],['שמנת לבישול',1,'מיכל','dairy'],['רוטב עגבניות',1,'קופסה','dry'],['מוצרלה',150,'גרם','dairy']],
+ ['לבשל את הפסטה דקה פחות מהזמן שעל האריזה.','לערבב עם רוטב, שמנת וחצי מהגבינות ולהעביר לתבנית.','לפזר את שאר הגבינות ולאפות 20 דקות.'],[720,30,34,20,74,7,4,690]),
+I('i14','eggs','ביצים','פשטידת ירקות',50,'קל',true,[['ביצים',5,'יח׳','dairy'],['קישוא',3,'יח׳','veg'],['גבינה בולגרית',1,'מיכל','dairy'],['קמח',0.5,'כוס','dry'],['בצל',1,'יח׳','veg'],['שמיר',1,'צרור','veg']],
+ ['לגרר קישואים ולסחוט מהם את הנוזלים.','לערבב עם ביצים, גבינה, קמח, בצל ושמיר.','לאפות 40 דקות ב־180 מעלות.'],[330,20,20,9,16,4,2,610]),
+I('i15','soup','מרקים','מרק עדשים כתומות',40,'קל',true,[['עדשים כתומות',2,'כוס','dry'],['גזר',2,'יח׳','veg'],['בצל',1,'יח׳','veg'],['כמון',1,'כפית','spice'],['לימון',1,'יח׳','veg'],['שום',3,'שיניים','veg']],
+ ['לטגן בצל, שום וגזר.','להוסיף עדשים, כמון ו־6 כוסות מים ולבשל 25 דקות.','לטחון בבלנדר מוט ולהגיש עם לימון.'],[290,17,5,1,44,5,11,520]),
+I('i16','soup','מרקים','מרק בטטה וג׳ינג׳ר',45,'קל',true,[['בטטה',1,'ק״ג','veg'],['בצל',1,'יח׳','veg'],['ג׳ינג׳ר',1,'יח׳','veg'],['חלב קוקוס',1,'קופסה','dry'],['אבקת מרק',1,'כף','spice']],
+ ['לטגן בצל וג׳ינג׳ר.','להוסיף בטטה, אבקת מרק ומים לכיסוי ולבשל 30 דקות.','לטחון, להוסיף חלב קוקוס ולחמם.'],[310,4,14,11,44,14,6,590]),
+].filter(r=>!/טונה/.test(r.name+r.ing.map(i=>i.n).join(' ')));
+
+const UNITS=['ק״ג','ק"ג','קילו','גרם','גר׳',"גר'",'מ״ל','מ"ל','ליטר','כוסות','כוס','כפות','כף','כפיות','כפית','יחידות','יח׳',"יח'",'שיניים','צרורות','צרור','קופסאות','קופסה','מיכלים','מיכל','חבילות','חבילה','סלסלות','סלסלה','גבעולים','ראשים','ראש','בקבוקים','בקבוק','שקית'];
+const NORM={'ק"ג':'ק״ג','קילו':'ק״ג','גר׳':'גרם',"גר'":'גרם','מ"ל':'מ״ל',"יח'":'יח׳','יחידות':'יח׳','כוסות':'כוס','כפות':'כף','כפיות':'כפית','צרורות':'צרור','קופסאות':'קופסה','מיכלים':'מיכל','חבילות':'חבילה','סלסלות':'סלסלה','ראשים':'ראש','בקבוקים':'בקבוק'};
+const PLUR={'כוס':'כוסות','כף':'כפות','כפית':'כפיות','צרור':'צרורות','קופסה':'קופסאות','מיכל':'מיכלים','חבילה':'חבילות','סלסלה':'סלסלות','ראש':'ראשים','בקבוק':'בקבוקים'};
+const GUESS=[
+ ['hyg',['נייר טואלט','שמפו','משחת שיניים','מברשת שיניים','דאודורנט','טיטולים','סבון ידיים','מרכך שיער']],
+ ['clean',['סבון כלים','אבקת כביסה','ג׳ל כביסה','מרכך כביסה','אקונומיקה','שקיות','נייר כסף','נייר אפייה','נייר סופג','מגבונים','ספוג','ניקוי']],
+ ['dry',['חלב קוקוס','פירורי לחם','רסק','מרוסקות','שימורי','בקופסה','רוטב עגבניות']],
+ ['dairy',['שמנת','חלב','ביצ','גבינ','חמאה','יוגורט','פרמזן','מוצרלה','קוטג','לבנה']],
+ ['spice',['מלח','פלפל שחור','פפריקה','כמון','כורכום','שמן','סויה','טריאקי','חרדל','אבקת מרק','תבלין','בהרט','חומץ','דבש','סילאן','קארי','דפנה','קטשופ','מיונז']],
+ ['frozen',['קפוא','אפונה','גלידה']],
+ ['drink',['מיץ','קולה','סודה','בירה','יין','בקבוק מים','שתייה']],
+ ['meat',['עוף','חזה','שוקיים','כרעי','פרגיות','בשר','טחון','בקר','הודו','סלמון','דג','דניס','אמנון','סינטה','צלי','כבד','נקניק']],
+ ['bakery',['לחם','פית','לחמני','בגט','חלה','טורטיה']],
+ ['dry',['אורז','פסטה','קמח','עדשים','חומוס','שעועית','סוכר','קוסקוס','בורגול','פתיתים','טחינה','אטריות','שומשום','פנה','שיבולת','קורנפלקס','קפה','תה']],
+ ['veg',['עגבני','מלפפון','בצל','שום','גזר','תפוח','פלפל','קישוא','חציל','לימון','פטרוזיליה','שמיר','כוסברה','סלרי','פטריות','חסה','בטטה','רוזמרין','בננה','אבוקדו','תרד','ברוקולי','כרוב','בזיליקום','ג׳ינג׳ר','נענע','ענבים','תפוז','אבטיח']],
+];
+
+/* ---------- state ---------- */
+const KEY='mamevashlim-mock-v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+function seed(){
+  const L=(n,q,u,c,src,done)=>({id:uid(),n,q,u,c,src:src||'',done:!!done});
+  return {
+    my:JSON.parse(JSON.stringify(MY)),
+    week:[{id:'r3',serv:5},{id:'i7',serv:4}],
+    list:[L('עגבניות מרוסקות',1,'קופסה','dry','קציצות ברוטב עגבניות'),L('פטרוזיליה',1,'צרור','veg','קציצות ברוטב עגבניות'),
+      L('פילה סלמון',800,'גרם','meat','סלמון בתנור עם עשבי תיבול'),L('שמיר',1,'צרור','veg','סלמון בתנור עם עשבי תיבול'),
+      L('חלב',2,'','dairy'),L('נייר טואלט',null,'','hyg'),L('סבון כלים',null,'','clean'),L('לחם',1,'','bakery','',true)],
+    order:Object.keys(CATS),
+    staples:[['מלח','spice'],['פלפל שחור','spice'],['שמן','spice'],['שמן זית','spice'],['קמח','dry'],['סוכר','dry'],['אורז','dry'],['פפריקה','spice'],['כמון','spice'],['כורכום','spice'],['אבקת מרק','spice'],['חלב','dairy'],['לחם','bakery'],['נייר טואלט','hyg'],['סבון כלים','clean'],['אבקת כביסה','clean']].map(([n,c])=>({n,c})),
+  };
+}
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!S||!S.my)S=seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,boughtOpen:false,sheet:null,confirmReset:false};
+try{const t=localStorage.getItem(KEY+'-tab'); if(t)ui.tab=t}catch(e){}
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const find=id=>S.my.find(r=>r.id===id)||IDEAS.find(r=>r.id===id);
+const isIdea=id=>IDEAS.some(r=>r.id===id);
+const iconOf=r=>ICON[r.cat]||'🍽️';
+const isStaple=n=>S.staples.some(s=>s.n===n);
+const guess=n=>{for(const [c,ks] of GUESS) if(ks.some(k=>n.includes(k))) return c; return 'other'};
+function toNum(s){if(!s)return null;s=s.replace(',','.');const F={'½':.5,'¼':.25,'¾':.75};if(F[s]!=null)return F[s];
+  let m=s.match(/^(\d+)([½¼¾])$/);if(m)return +m[1]+F[m[2]];if(s.includes('/')){const[a,b]=s.split('/');return +a/+b}const n=parseFloat(s);return isNaN(n)?null:n}
+function fmtQ(q){if(q==null)return'';const w=Math.floor(q),f=+(q-w).toFixed(2);const F={0.5:'½',0.25:'¼',0.75:'¾'};
+  if(F[f])return (w?w:'')+F[f];return String(Math.round(q*10)/10)}
+const qtyStr=i=>{const u=i.q>1&&PLUR[i.u]?PLUR[i.u]:i.u;return [fmtQ(i.q),u].filter(Boolean).join(' ')};
+const NUMRE='(\\d+[.,]?\\d*[½¼¾]?|[½¼¾]|\\d+\\/\\d+)';
+function parseLine(s){s=s.trim().replace(/\s+/g,' ');let q=null;const m=s.match(new RegExp('^'+NUMRE+'\\s+(.*)$'));if(m){q=toNum(m[1]);s=m[2]}
+  let u='';for(const un of UNITS){if(s.startsWith(un+' ')){u=NORM[un]||un;s=s.slice(un.length+1);break}}return{n:s.trim(),q,u}}
+function parseQU(s){const m=s.trim().match(new RegExp('^'+NUMRE+'?\\s*(.*)$'));const u=(m[2]||'').trim();return{q:toNum(m[1]),u:NORM[u]||u}}
+const roundQ=q=>q==null?null:q>=10?Math.round(q):Math.round(q*4)/4;
+const scaleIng=(r,serv)=>r.ing.map(i=>({...i,q:i.q==null?null:roundQ(i.q*serv/r.serv)}));
+const onList=n=>S.list.some(i=>!i.done&&i.n===n);
+function addToList(items,src){let added=0;for(const it of items){const ex=S.list.find(x=>!x.done&&x.n===it.n&&x.u===it.u);
+  if(ex){if(ex.q!=null&&it.q!=null)ex.q=roundQ(ex.q+it.q);continue}
+  S.list.push({id:uid(),n:it.n,q:it.q??null,u:it.u||'',c:it.c||guess(it.n),src:src||'',done:false});added++}save();return added}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
+const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+/* ---------- recipe pieces ---------- */
+function nutHTML(r){
+  if(!r.nut)return'<p class="muted small">הערכה תזונתית תחושב אוטומטית בגרסה האמיתית, לפי המצרכים.</p>';
+  const[k,...v]=r.nut;
+  return`<div class="nut"><div class="kcal"><b>${k}</b><span>קלוריות למנה</span></div>
+  <dl class="nv">${NUTL.map(([l,u,sub],i)=>`<dt class="${sub?'sub':''}">${l}</dt><dd>${fmtQ(v[i])} ${u}</dd>`).join('')}</dl></div>
+  <p class="muted small" style="margin:8px 0 0">הערכה למנה, לפי המצרכים.</p>`;
+}
+function recipeBody(r,mode,serv,withActions){
+  const ing=mode==='idea'?scaleIng(r,serv):r.ing;
+  const inWeek=S.week.some(w=>w.id===r.id);
+  const saved=mode==='idea'&&S.my.some(m=>m.origId===r.id);
+  return`${mode==='idea'?`<div class="serv"><span>מנות:</span><button data-a="serv" data-v="${r.id}|-1" aria-label="פחות מנות">−</button><b>${serv}</b><button data-a="serv" data-v="${r.id}|1" aria-label="יותר מנות">+</button></div>`:''}
+  <h4>מצרכים${mode==='idea'?` ל־${serv} מנות`:''}</h4>
+  <ul class="ing">${ing.map(i=>`<li><span>${esc(i.n)}</span><span class="q">${esc(qtyStr(i))}</span></li>`).join('')}</ul>
+  <details class="sec" ${withActions?'':'open'}><summary>אופן הכנה</summary><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')||'<li class="muted">לא נוספו הוראות</li>'}</ol></details>
+  <details class="sec"><summary>ערכים תזונתיים</summary>${nutHTML(r)}</details>
+  ${withActions?`<div class="actions">
+    ${inWeek?'<button class="btn ghost" disabled>כבר בשבוע ✓</button>':`<button class="btn" data-a="addWeek" data-v="${r.id}">בחרתי, הוסף לשבוע</button>`}
+    ${mode==='idea'?(saved?'<button class="btn ghost" disabled>נשמר במתכונים שלנו ✓</button>':`<button class="btn ghost" data-a="saveIdea" data-v="${r.id}">אהבנו, שמור למתכונים שלנו</button>`):''}
+  </div>`:''}`;
+}
+function recipeCard(r,mode){
+  const open=ui.open===r.id, serv=mode==='idea'?(ui.serv[r.id]||r.serv):r.serv;
+  const inWeek=S.week.some(w=>w.id===r.id);
+  return`<article class="card ${open?'open':''}">
+   <button class="rc-head" data-a="toggle" data-v="${r.id}" aria-expanded="${open}">
+    <span class="tile" aria-hidden="true">${iconOf(r)}</span>
+    <span class="rc-txt"><span class="rc-name">${esc(r.name)}</span>
+     <span class="meta">${[r.time?r.time+' דק׳':'',r.serv+' מנות',r.nut?r.nut[0]+' קל׳ למנה':''].filter(Boolean).join(' · ')}</span>
+     ${(mode==='idea'||inWeek)?`<span class="tags">${mode==='idea'&&r.diff?`<span class="tag">${r.diff}</span>`:''}${mode==='idea'&&r.keeps?'<span class="tag warm">מחזיק יומיים</span>':''}${inWeek?'<span class="tag ok">בשבוע הזה</span>':''}</span>`:''}
+    </span>${CHEV}
+   </button>
+   ${open?`<div class="rc-body">${recipeBody(r,mode,serv,true)}</div>`:''}
+  </article>`;
+}
+
+/* ---------- views ---------- */
+function myList(){
+  const q=ui.q.trim();const rs=S.my.filter(r=>!q||r.name.includes(q)||r.ing.some(i=>i.n.includes(q)));
+  return rs.map(r=>recipeCard(r,'my')).join('')||'<p class="muted empty">לא נמצא מתכון. נסו מילה אחרת.</p>';
+}
+function viewMy(){return`<h2>המתכונים שלנו</h2>
+ <p class="lead">${S.my.length} מתכונים. הקישו על מתכון לראות מצרכים, הוראות וערכים תזונתיים.</p>
+ <div class="search"><input id="q" type="search" placeholder="חיפוש לפי שם או מצרך…" value="${esc(ui.q)}" autocomplete="off" aria-label="חיפוש מתכון"></div>
+ <div id="mylist" class="stack">${myList()}</div>
+ <button class="reset" data-a="reset">${ui.confirmReset?'בטוח? הקישו שוב כדי לאפס את כל הנתונים':'איפוס נתוני הדוגמה'}</button>`}
+
+function viewIdeas(){
+  const [a,b]=ui.ip; const node=TREE.find(n=>n.k===a); const sub=node&&node.ch&&node.ch.find(c=>c.k===b);
+  let crumbs=`<nav class="crumbs"><button data-a="ip" data-v="">כל הקטגוריות</button>`;
+  if(node)crumbs+=` ‹ ${sub?`<button data-a="ip" data-v="${a}">${node.name}</button> ‹ <span>${sub.name}</span>`:`<span>${node.name}</span>`}`;
+  crumbs+='</nav>';
+  const count=k=>IDEAS.filter(r=>r.leaf===k).length;
+  if(!node)return`<h2>רעיונות חדשים</h2><p class="lead">בחרו קטגוריה ואז תת־קטגוריה, ותקבלו הצעות למתכונים. טונה לא תופיע אף פעם.</p>
+   <div class="grid">${TREE.map(n=>`<button class="card cat" data-a="ip" data-v="${n.k}"><span class="ic" aria-hidden="true">${n.ic}</span><b>${n.name}</b><span class="muted small">${n.ch?n.ch.map(c=>c.name).join(' · '):count(n.k)+' רעיונות'}${n.note?' · '+n.note:''}</span></button>`).join('')}</div>`;
+  if(node.ch&&!sub)return`${crumbs}<h2>${node.ic} ${node.name}</h2><p class="lead">איזה סוג?</p>
+   <div class="grid">${node.ch.map(c=>`<button class="card cat" data-a="ip" data-v="${a}/${c.k}"><span class="ic" aria-hidden="true">${c.ic}</span><b>${c.name}</b><span class="muted small">${count(c.k)} רעיונות</span></button>`).join('')}</div>`;
+  const leaf=sub?sub.k:node.k, title=sub?sub.name:node.name;
+  const rs=IDEAS.filter(r=>r.leaf===leaf&&(ui.ft==='all'||r.time<=+ui.ft)&&(ui.fd==='all'||r.diff===ui.fd));
+  const chip=(k,v,l)=>`<button class="chip ${ui[k]===v?'on':''}" data-a="${k}" data-v="${v}">${l}</button>`;
+  return`${crumbs}<h2>${(sub||node).ic} ${title}</h2>
+   <div class="filters">
+    <div class="frow">זמן הכנה: ${chip('ft','all','לא משנה')}${chip('ft','30','עד 30 דק׳')}${chip('ft','60','עד שעה')}</div>
+    <div class="frow">רמת קושי: ${chip('fd','all','הכול')}${chip('fd','קל','קל')}${chip('fd','בינוני','בינוני')}</div>
+   </div>
+   <div class="stack">${rs.map(r=>recipeCard(r,'idea')).join('')||'<p class="muted empty">אין רעיונות עם הסינון הזה. נסו להרחיב את זמן ההכנה.</p>'}</div>
+   <button class="more" data-a="more">עוד רעיונות ב${title}</button>`;
+}
+
+function viewWeek(){
+  if(!S.week.length)return`<h2>השבוע</h2><div class="card empty"><div class="ic" aria-hidden="true">🗓️</div><p><b>עוד לא נבחרו מתכונים לשבוע</b></p>
+   <p class="muted">בחרו מהמתכונים הקבועים או מרעיונות חדשים. מתכון אחד מחזיק כיומיים.</p>
+   <div class="actions" style="justify-content:center"><button class="btn" data-a="tab" data-v="my">המתכונים שלנו</button><button class="btn ghost" data-a="tab" data-v="ideas">רעיונות חדשים</button></div></div>`;
+  const n=S.week.length;
+  return`<h2>השבוע</h2><p class="lead">מה מבשלים השבוע. אחרי שבישלתם, סמנו ״בישלתי״ והמתכון יורד מהרשימה.</p>
+   <div class="sum"><span class="pill">${n} ${n===1?'מתכון':'מתכונים'}</span><span class="pill">מספיק לכ־${n*2} ימים</span></div>
+   <div class="stack">${S.week.map((w,i)=>{const r=find(w.id);if(!r)return'';return`<div class="card wk">
+    <span class="tile" aria-hidden="true">${iconOf(r)}</span>
+    <div class="rc-txt"><span class="rc-name">${esc(r.name)}</span><span class="meta">${w.serv} מנות${r.time?' · '+r.time+' דק׳':''}${isIdea(r.id)?' · מתכון חדש':''}</span></div>
+    <div class="row"><button class="btn ghost sm" data-a="ingSheet" data-v="${i}">מה חסר בבית?</button><button class="btn ghost sm" data-a="recSheet" data-v="${i}">למתכון</button><button class="btn sm" data-a="cooked" data-v="${i}">בישלתי ✓</button></div>
+   </div>`}).join('')}</div>
+   ${n<4?`<div class="actions"><button class="btn ghost sm" data-a="tab" data-v="my">+ מהמתכונים שלנו</button><button class="btn ghost sm" data-a="tab" data-v="ideas">+ מרעיונות חדשים</button></div>`:''}`;
+}
+
+function itemRow(i){return`<li class="item ${i.done?'done':''}">
+  <button class="ck" data-a="tick" data-v="${i.id}" aria-label="${i.done?'בטל סימון':'סמן כנקנה'}: ${esc(i.n)}"></button>
+  <div class="it-txt"><span>${esc(i.n)}</span>${i.src?`<small>${esc(i.src)}</small>`:''}</div>
+  <input class="qty" id="qty-${i.id}" data-id="${i.id}" value="${esc(qtyStr(i))}" placeholder="כמות" aria-label="כמות ${esc(i.n)}">
+  <button class="x" data-a="del" data-v="${i.id}" aria-label="הסר ${esc(i.n)}">✕</button></li>`}
+function viewList(){
+  const act=S.list.filter(i=>!i.done), done=S.list.filter(i=>i.done);
+  const groups=S.order.map(c=>[c,act.filter(i=>i.c===c)]).filter(([,a])=>a.length);
+  return`<h2>רשימת קניות</h2><p class="lead">${act.length?`${act.length} פריטים לקנות, מסודרים לפי מחלקות ביוחננוף מבקיעים.`:'הכול נקנה.'}</p>
+  <form id="addForm" class="add" autocomplete="off"><input id="addInput" placeholder="מה להוסיף? למשל: 2 ק״ג עגבניות" aria-label="פריט להוספה"><button class="btn" type="submit">הוסף</button></form>
+  <div id="guess" class="muted small"></div>
+  <section class="card staples"><div class="st-head"><h3>נגמר משהו מהבית?</h3><button data-a="stEdit">${ui.stEdit?'סיום':'עריכה'}</button></div>
+   <div class="chips">${S.staples.map((s,i)=>`<button class="chip ${!ui.stEdit&&onList(s.n)?'listed':''}" data-a="${ui.stEdit?'stDel':'stAdd'}" data-v="${i}">${esc(s.n)}${ui.stEdit?' ✕':onList(s.n)?' ✓':''}</button>`).join('')}</div>
+   ${ui.stEdit?`<form id="stForm" class="st-form"><input id="stInput" placeholder="מוצר שבדרך כלל יש בבית" aria-label="מצרך יסוד חדש"><button class="btn sm" type="submit">הוסף</button></form>
+   <p class="muted small" style="margin:8px 0 0">מצרכי יסוד מופיעים באפור בעמוד המצרכים של כל מתכון.</p>`:'<p class="muted small" style="margin:8px 0 0">הקישו על מוצר שנגמר, והוא יתווסף לרשימה.</p>'}
+  </section>
+  ${groups.map(([c,a])=>`<section class="grp"><h3>${CATS[c]} <span class="count">${a.length}</span></h3><ul class="card items">${a.map(itemRow).join('')}</ul></section>`).join('')}
+  ${done.length?`<div class="bought-h"><button data-a="bought" aria-expanded="${ui.boughtOpen}">${ui.boughtOpen?'▾':'▸'} נקנו (${done.length})</button><button data-a="clearDone">נקה</button></div>
+   ${ui.boughtOpen?`<ul class="card items">${done.map(itemRow).join('')}</ul>`:''}`:''}`;
+}
+
+/* ---------- sheets ---------- */
+function sheetHTML(){
+  const s=ui.sheet; if(!s)return'';
+  let title='',body='';
+  if(s.type==='ing'){
+    const w=S.week[s.widx],r=find(w.id),ing=isIdea(r.id)?scaleIng(r,w.serv):r.ing;
+    const need=ing.map((x,i)=>[x,i]).filter(([x])=>!isStaple(x.n)), st=ing.map((x,i)=>[x,i]).filter(([x])=>isStaple(x.n));
+    const row=([x,i],cls)=>`<button class="irow ${cls} ${s.checked.has(i)?'on':''}" data-a="ck" data-v="${i}"><span class="box"></span><span>${esc(x.n)}${onList(x.n)?'<span class="tag">כבר ברשימה</span>':''}</span><span class="q">${esc(qtyStr(x))}</span></button>`;
+    title='מה חסר בבית?';
+    body=`<p class="lead" style="margin-top:-6px">${esc(r.name)} · סמנו רק את מה שצריך לקנות.</p>
+     ${need.map(x=>row(x,'')).join('')}
+     ${st.length?`<div class="sub-h">בדרך כלל יש בבית</div>${st.map(x=>row(x,'st')).join('')}`:''}
+     <div class="sh-foot">${s.checked.size?`<button class="btn full" data-a="ingAdd">הוסף ${s.checked.size} לרשימת הקניות</button>`:'<button class="btn ghost full" data-a="close">יש הכול בבית ✓</button>'}</div>`;
+  } else if(s.type==='recipe'){
+    const w=S.week[s.widx],r=find(w.id); title=esc(r.name);
+    body=`<p class="lead" style="margin-top:-6px">${w.serv} מנות${r.time?' · '+r.time+' דק׳':''}</p>${recipeBody(r,'my',w.serv,false).replace('<h4>מצרכים</h4>',`<h4>מצרכים</h4>`)}`;
+    if(isIdea(r.id)){const ing=scaleIng(r,w.serv);body=`<p class="lead" style="margin-top:-6px">${w.serv} מנות${r.time?' · '+r.time+' דק׳':''}</p><h4>מצרכים ל־${w.serv} מנות</h4><ul class="ing">${ing.map(i=>`<li><span>${esc(i.n)}</span><span class="q">${esc(qtyStr(i))}</span></li>`).join('')}</ul><details class="sec" open><summary>אופן הכנה</summary><ol class="steps">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details><details class="sec"><summary>ערכים תזונתיים</summary>${nutHTML(r)}</details>`}
+  } else if(s.type==='order'){
+    title='סדר המחלקות';
+    body=`<p class="lead" style="margin-top:-6px">סדרו לפי המסלול שלכם בסופר, והרשימה תוצג באותו סדר.</p>
+     ${S.order.map((c,i)=>`<div class="ord"><span>${CATS[c]}</span><button data-a="mv" data-v="${i}|-1" ${i?'':'disabled'} aria-label="הזז למעלה">▲</button><button data-a="mv" data-v="${i}|1" ${i<S.order.length-1?'':'disabled'} aria-label="הזז למטה">▼</button></div>`).join('')}
+     <div class="sh-foot"><button class="btn full" data-a="close">סיום</button></div>`;
+  } else if(s.type==='add'){
+    title='מתכון חדש';
+    if(s.step==='choose')body=`<p class="lead" style="margin-top:-6px">איך להוסיף? Claude יקרא את המתכון וימלא את הפרטים בשבילכם.</p>
+     <div class="opts">
+      <label class="opt"><input type="file" accept="image/*" id="photoIn" class="sr"><span class="ic" aria-hidden="true">📷</span><b>צילום</b><span>דף מתכון, מחברת או צילום מסך</span></label>
+      <button class="opt" data-a="addM" data-v="link"><span class="ic" aria-hidden="true">🔗</span><b>קישור</b><span>מתכון מאתר, אינסטגרם או טיקטוק</span></button>
+      <button class="opt" data-a="addM" data-v="text"><span class="ic" aria-hidden="true">📋</span><b>הדבקת טקסט</b><span>מוואטסאפ, מייל או פתק</span></button>
+      <button class="opt" data-a="addM" data-v="manual"><span class="ic" aria-hidden="true">✍️</span><b>הקלדה ידנית</b><span>מתכון שיש לך בראש</span></button>
+     </div>`;
+    if(s.step==='link')body=`<label class="field">קישור למתכון<input type="url" id="linkIn" placeholder="https://…" dir="ltr"></label><button class="btn full" data-a="extract">קרא את המתכון</button>`;
+    if(s.step==='text')body=`<label class="field">הדביקו כאן את המתכון<textarea id="textIn" placeholder="שם המתכון, מצרכים ואופן הכנה…"></textarea></label><button class="btn full" data-a="extract">קרא את המתכון</button>`;
+    if(s.step==='loading')body=`<div class="loading"><div class="spin"></div><p>Claude קורא את המתכון…</p></div>`;
+    if(s.step==='review'){const d=s.draft;body=`${d.ai?'<div class="ai-note">זה מה ש־Claude מצא (בדוגמה: מתכון קבוע לתצוגה). בדקו ותקנו לפני השמירה.</div>':''}
+     <form id="recForm">
+      <label class="field">שם המתכון<input id="f-name" value="${esc(d.name)}" required></label>
+      <div class="frow2"><label class="field">קטגוריה<select id="f-cat">${RCATS.map(c=>`<option ${c===d.cat?'selected':''}>${c}</option>`).join('')}</select></label>
+       <label class="field">מנות<input id="f-serv" type="number" min="1" value="${d.serv}" inputmode="numeric"></label></div>
+      <label class="field">זמן הכנה (דקות)<input id="f-time" type="number" min="0" value="${d.time||''}" inputmode="numeric"></label>
+      <label class="field">מצרכים, אחד בכל שורה<textarea id="f-ing" placeholder="1 ק״ג חזה עוף&#10;2 כוסות אורז">${esc(d.ing)}</textarea></label>
+      <label class="field">אופן הכנה, שלב בכל שורה<textarea id="f-steps">${esc(d.steps)}</textarea></label>
+      <div class="sh-foot"><button class="btn full" type="submit">שמור במתכונים שלנו</button></div>
+     </form>`}
+  }
+  return`<div class="scrim" data-a="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="in"><div class="grab"></div>
+   <div class="sh-head"><h2>${title}</h2><button class="close" data-a="close" aria-label="סגור">✕</button></div>${body}</div></div>`;
+}
+const SAMPLE={ai:true,name:'עוף ואורז בסיר אחד',cat:'עוף',serv:4,time:60,
+ ing:'1 ק״ג פרגיות\n2 כוסות אורז\n1 בצל\n3 שיניים שום\n1 כפית כורכום\n1 כפית בהרט\n3 כוסות מים\nמלח',
+ steps:'להשחים את הפרגיות בסיר רחב ולהוציא.\nלטגן בצל ושום, להוסיף אורז ותבלינים ולערבב.\nלהחזיר את העוף, להוסיף מים רותחים ולבשל מכוסה 25 דקות.\nלהשאיר 10 דקות מכוסה לפני ההגשה.',
+ nut:[560,36,16,4,64,2,2,600]};
+
+/* ---------- render ---------- */
+const TABS=[['my','המתכונים שלנו','<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/>'],
+ ['ideas','רעיונות חדשים','<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
+ ['week','השבוע','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+ ['list','רשימת קניות','<path d="M3 4h2l2.4 11h11l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>']];
+function render(){
+  const v={my:viewMy,ideas:viewIdeas,week:viewWeek,list:viewList}[ui.tab];
+  document.getElementById('main').innerHTML=v();
+  document.getElementById('hact').innerHTML=ui.tab==='my'?'<button class="hbtn" data-a="addOpen">+ מתכון חדש</button>':ui.tab==='list'?'<button class="hbtn" data-a="orderOpen">סדר מחלקות</button>':'';
+  const n=S.list.filter(i=>!i.done).length, wn=S.week.length;
+  document.getElementById('tabs').innerHTML=TABS.map(([k,l,p])=>`<button class="${ui.tab===k?'on':''}" data-a="tab" data-v="${k}" ${ui.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}${k==='list'&&n?`<span class="badge">${n}</span>`:''}${k==='week'&&wn?`<span class="badge">${wn}</span>`:''}</button>`).join('');
+  renderSheet();
+}
+function renderSheet(){document.getElementById('sheetRoot').innerHTML=sheetHTML();document.body.style.overflow=ui.sheet?'hidden':''}
+
+/* ---------- actions ---------- */
+const A={
+ tab(v){ui.tab=v;ui.open=null;ui.confirmReset=false;try{localStorage.setItem(KEY+'-tab',v)}catch(e){}render();scrollTo(0,0)},
+ toggle(v){ui.open=ui.open===v?null:v;render()},
+ serv(v){const[id,d]=v.split('|');const r=find(id);ui.serv[id]=Math.max(1,Math.min(16,(ui.serv[id]||r.serv)+ +d));render()},
+ addWeek(id){const r=find(id);const serv=isIdea(id)?(ui.serv[id]||r.serv):r.serv;S.week.push({id,serv});save();render();
+   ui.sheet={type:'ing',widx:S.week.length-1,checked:new Set()};renderSheet()},
+ saveIdea(id){const r=find(id);S.my.push({...JSON.parse(JSON.stringify(r)),id:'m'+uid(),origId:id,leaf:undefined});save();toast('נשמר במתכונים שלנו');render()},
+ ip(v){ui.ip=v?v.split('/'):[];ui.open=null;render();scrollTo(0,0)},
+ ft(v){ui.ft=v;render()}, fd(v){ui.fd=v;render()},
+ more(){toast('בגרסה האמיתית Claude יציע כאן מתכונים חדשים בכל הקשה')},
+ ingSheet(i){ui.sheet={type:'ing',widx:+i,checked:new Set()};renderSheet()},
+ recSheet(i){ui.sheet={type:'recipe',widx:+i};renderSheet()},
+ cooked(i){const r=find(S.week[+i].id);S.week.splice(+i,1);save();render();toast(`בתיאבון! ${r.name} ירד מהשבוע`)},
+ ck(i){const s=ui.sheet.checked;i=+i;s.has(i)?s.delete(i):s.add(i);const y=document.querySelector('.sheet').scrollTop;renderSheet();document.querySelector('.sheet').scrollTop=y},
+ ingAdd(){const w=S.week[ui.sheet.widx],r=find(w.id),ing=isIdea(r.id)?scaleIng(r,w.serv):r.ing;
+   const n=addToList([...ui.sheet.checked].map(i=>ing[i]),r.name);ui.sheet=null;render();toast(n?`נוספו ${n} פריטים לרשימת הקניות`:'הפריטים כבר ברשימה, הכמויות עודכנו')},
+ close(){ui.sheet=null;renderSheet()},
+ tick(id){const it=S.list.find(i=>i.id===id);it.done=!it.done;save();render()},
+ del(id){const it=S.list.find(i=>i.id===id);S.list=S.list.filter(i=>i.id!==id);save();render();toast(`${it.n} הוסר`)},
+ bought(){ui.boughtOpen=!ui.boughtOpen;render()},
+ clearDone(){S.list=S.list.filter(i=>!i.done);save();render();toast('הפריטים שנקנו נוקו')},
+ stEdit(){ui.stEdit=!ui.stEdit;render()},
+ stAdd(i){const s=S.staples[+i];if(onList(s.n)){toast(`${s.n} כבר ברשימה`);return}addToList([{n:s.n,q:null,u:'',c:s.c}],'נגמר בבית');render();toast(`${s.n} נוסף לרשימה`)},
+ stDel(i){S.staples.splice(+i,1);save();render()},
+ orderOpen(){ui.sheet={type:'order'};renderSheet()},
+ mv(v){const[i,d]=v.split('|').map(Number);const o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];save();render()},
+ addOpen(){ui.sheet={type:'add',step:'choose'};renderSheet()},
+ addM(v){if(v==='manual'){ui.sheet.step='review';ui.sheet.draft={name:'',cat:'עוף',serv:4,time:'',ing:'',steps:''}}else ui.sheet.step=v;renderSheet()},
+ extract(){ui.sheet.step='loading';renderSheet();setTimeout(()=>{if(ui.sheet&&ui.sheet.type==='add'){ui.sheet.step='review';ui.sheet.draft={...SAMPLE};renderSheet()}},1400)},
+ reset(){if(!ui.confirmReset){ui.confirmReset=true;render();return}S=seed();save();Object.assign(ui,{open:null,q:'',ip:[],confirmReset:false});render();toast('הנתונים אופסו')},
+};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;e.preventDefault();A[t.dataset.a]?.(t.dataset.v,t)});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){ui.q=e.target.value;document.getElementById('mylist').innerHTML=myList()}
+  if(e.target.id==='addInput'){const v=e.target.value.trim();const g=document.getElementById('guess');
+    if(!v){g.textContent='';return}const p=parseLine(v+' ');g.textContent=`יתווסף למחלקה: ${CATS[guess(p.n||v)]}${p.q!=null?` · כמות: ${qtyStr(p)}`:''}`}
+});
+document.addEventListener('change',e=>{
+  if(e.target.classList.contains('qty')){const it=S.list.find(i=>i.id===e.target.dataset.id);Object.assign(it,parseQU(e.target.value));save();e.target.value=qtyStr(it)}
+  if(e.target.id==='photoIn'&&e.target.files.length)A.extract();
+});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+  if(f.id==='addForm'){const inp=document.getElementById('addInput');const v=inp.value.trim();if(!v)return;const p=parseLine(v);
+    addToList([{...p,c:guess(p.n)}]);render();toast(`${p.n} נוסף לרשימה`);document.getElementById('addInput').focus()}
+  if(f.id==='stForm'){const v=document.getElementById('stInput').value.trim();if(!v)return;S.staples.push({n:v,c:guess(v)});save();render();document.getElementById('stInput').focus()}
+  if(f.id==='recForm'){const g=id=>document.getElementById(id).value.trim();const name=g('f-name');if(!name)return;
+    const ing=g('f-ing').split('\n').map(s=>s.trim()).filter(Boolean).map(l=>{const p=parseLine(l);return{...p,c:guess(p.n)}});
+    const r={id:'m'+uid(),name,cat:g('f-cat'),serv:+g('f-serv')||4,time:+g('f-time')||null,ing,steps:g('f-steps').split('\n').map(s=>s.trim()).filter(Boolean),nut:ui.sheet.draft.ai?SAMPLE.nut:null};
+    S.my.unshift(r);save();ui.sheet=null;ui.tab='my';ui.open=r.id;ui.q='';render();scrollTo(0,0);toast('המתכון נשמר')}
+});
+render();
+</script>
+
+</body>
+</html>
