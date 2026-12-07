@@ -148,7 +148,18 @@ ul.items{list-style:none;margin:0;padding:0}
 .done .ck::after{content:"✓";font-size:14px}
 .it-txt{min-width:0;display:flex;flex-direction:column}
 .it-txt small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.done .it-txt span{text-decoration:line-through;color:var(--muted)}
+.done .it-txt .nm{text-decoration:line-through;color:var(--muted)}
+button.it-txt{text-align:right;align-items:flex-start;padding:4px 0}
+.nm{overflow-wrap:anywhere}
+.nm .chev{width:15px;height:15px;margin-inline-start:4px;vertical-align:-2px}
+.mk{font-size:13px;font-weight:700;color:var(--warm)}
+.it-txt small{max-width:100%}
+.note{grid-column:1/-1;min-width:0;padding:4px 0 8px;display:flex;flex-direction:column;gap:10px}
+.note .field textarea{min-height:0;color:var(--ink);field-sizing:content}
+.pics{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pic{width:84px;height:84px;border-radius:12px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.bigpic img{display:block;width:100%;max-height:65vh;object-fit:contain;border-radius:12px}
 .qty{width:100%;border:1px solid transparent;background:var(--bg);border-radius:8px;padding:4px 6px;font-size:14px;color:var(--muted);text-align:center}
 .qty:focus{border-color:var(--accent);background:var(--surface);color:var(--ink)}
 .x{width:28px;height:28px;border-radius:8px;color:var(--muted);font-size:14px}
@@ -219,6 +230,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1
 </div>
 <nav class="tabs" dir="rtl" aria-label="ניווט"><div class="in" id="tabs"></div></nav>
 <div id="sheetRoot" dir="rtl" lang="he"></div>
+<input type="file" id="itemPhoto" class="sr" accept="image/*" multiple tabindex="-1" aria-hidden="true">
 <div id="toast" class="toast" hidden></div>
 
 <script>
@@ -324,11 +336,11 @@ function seed(){
    server, so whatever differs from it is a local change still to be sent (this also covers offline edits). */
 const SB_URL='https://qbpudagybniwztlkbfgo.supabase.co';
 const SB_KEY='sb_publishable_a1s-m6k12Dis2cy42s4wSw_8BasdbcQ'; // public by design; the household code is what protects the data
-const blank=()=>({my:[],ideas:[],week:[],list:[],order:null,staples:null});
-let S=blank(),shadow={},rev=0,code='';
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S&&d.code)({S,shadow,rev,code}=d)}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({S,shadow,rev,code}))}catch(e){}}
-S.ideas??=[];if(S.my.some(r=>r.idea))fromMap(toMap());
+const blank=()=>({my:[],ideas:[],week:[],list:[],notes:[],order:null,staples:null});
+let S=blank(),shadow={},rev=0,code='',unsent=[]; // unsent: photos still to upload
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S&&d.code){({S,shadow,rev,code}=d);unsent=d.unsent||[];if(!S.notes)rev=0/* from before notes existed: fetch everything once */}}catch(e){}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({S,shadow,rev,code,unsent}))}catch(e){}}
+S.ideas??=[];S.notes??=[];if(S.my.some(r=>r.idea))fromMap(toMap());
 let syncT;function save(){toMap();persist();clearTimeout(syncT);syncT=setTimeout(sync,300)}
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v??null);
 function toMap(){
@@ -337,16 +349,17 @@ function toMap(){
   S.ideas.forEach(r=>{m['recipe|'+r.id]=r});
   S.week.forEach((w,i)=>{w.t??=now+i;w.wid??=uid();m['week|'+w.wid]=w});
   S.list.forEach((x,i)=>{x.t??=now+i;m['list|'+x.id]=x});
+  S.notes.forEach(n=>{m['note|'+n.id]=n});
   for(const k of['order','staples'])if(S[k])m['setting|'+k]={v:S[k]};
   return m;
 }
 function fromMap(m){
   const of=k=>Object.keys(m).filter(x=>x.startsWith(k+'|')).map(x=>m[x]).sort((a,b)=>a.t-b.t);
   const rs=of('recipe').reverse();
-  S={my:rs.filter(r=>!r.idea),ideas:rs.filter(r=>r.idea),week:of('week'),list:of('list'),order:m['setting|order']?.v||null,staples:m['setting|staples']?.v||null};
+  S={my:rs.filter(r=>!r.idea),ideas:rs.filter(r=>r.idea),week:of('week'),list:of('list'),notes:of('note'),order:m['setting|order']?.v||null,staples:m['setting|staples']?.v||null};
 }
-async function rpc(fn,body){
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+async function rpc(fn,body,ms=12000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
   try{
     const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});
     const txt=await r.text();
@@ -375,14 +388,14 @@ async function sync(){
     for(const k in shadow)if(!(k in m)){const[kind,id]=k.split('|');changes.push({kind,id,deleted:true});sent[k]=null}
     if(changes.length){await rpc('food_push',{p_code:code,p_changes:changes});
       for(const k in sent)if(sent[k]===null)delete shadow[k];else shadow[k]=sent[k];persist()}
-    if(canPull()){const r=await rpc('food_pull',{p_code:code,p_since:rev});
+    if(canPull()){const r=await rpc('food_pull2',{p_code:code,p_since:rev});
       if(canPull()&&applyPull(r)){const f=document.activeElement?.id==='addInput';render();if(f)document.getElementById('addInput')?.focus()}}
-    document.getElementById('sync').hidden=true;
+    document.getElementById('sync').hidden=true;syncPics();
   }catch(e){if(e.wrongCode){code='';ui.sheet=null;render()}else document.getElementById('sync').hidden=false}
   finally{busy=false;if(again){again=false;setTimeout(sync,300)}}
 }
 async function connect(c){
-  const r=await rpc('food_pull',{p_code:c,p_since:rev});
+  const r=await rpc('food_pull2',{p_code:c,p_since:rev});
   const first=!S.order;code=c;applyPull(r);
   if(first){const d=seed();S.order??=d.order;S.staples??=d.staples;migrate()}
   save();render();
@@ -398,7 +411,7 @@ function migrate(){
   const ex=seed().list;
   for(const x of o.list)if(!x.done&&!ex.some(e=>e.n===x.n&&e.q===x.q)&&!onList(x.n))S.list.push(x);
 }
-const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,sheet:null,nutBusy:{},ideaBusy:null,credit:null};
+const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,sheet:null,item:null,nutBusy:{},ideaBusy:null,credit:null};
 try{const t=localStorage.getItem(KEY+'-tab'); if(t)ui.tab=t}catch(e){}
 
 /* ---------- helpers ---------- */
@@ -429,9 +442,10 @@ function addToList(items,src){let added=0;for(const it of items){const ex=S.list
   if(ex){if(ex.q!=null&&it.q!=null)ex.q=roundQ(ex.q+it.q);continue}
   S.list.push({id:uid(),n:it.n,q:it.q??null,u:it.u||'',c:it.c||guess(it.n),src:src||'',done:false});added++}save();return added}
 // Removes items from the shopping list; returns a function that puts them back.
-function removeItems(items){const ids=new Set(items.map(x=>x.id));S.list=S.list.filter(x=>!ids.has(x.id));save();
-  return()=>{S.list=[...S.list.filter(x=>!ids.has(x.id)),...items].sort((a,b)=>a.t-b.t);save();render()}}
-let tt;function toast(m,undo){const t=document.getElementById('toast');ui.undo=undo||null;t.innerHTML=esc(m)+(undo?' <button class="undo" data-a="undo">ביטול</button>':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:2200)}
+function removeItems(items){const ids=new Set(items.map(x=>x.id)),notes=S.notes.filter(n=>ids.has(n.item));
+  S.list=S.list.filter(x=>!ids.has(x.id));S.notes=S.notes.filter(n=>!ids.has(n.item));save();
+  return()=>{S.list=[...S.list.filter(x=>!ids.has(x.id)),...items].sort((a,b)=>a.t-b.t);S.notes.push(...notes);save();render()}}
+let tt;function toast(m,undo){const t=document.getElementById('toast');ui.undo=undo||null;t.innerHTML=esc(m)+(undo?' <button class="undo" data-a="undo">ביטול</button>':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true;ui.undo=null},undo?6000:2200)}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,voiceBase='';
 function micStart(){
@@ -470,8 +484,8 @@ async function aiExtract(body){
   }catch(e){if(ui.sheet!==s)return;s.step=from;s.err=e.message}
   renderSheet();
 }
-function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
+function shrink(file,max=1600,q=.85){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',q).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
 async function aiPhotos(files){
   let images;try{images=await Promise.all([...files].slice(0,4).map(shrink))}catch(e){ui.sheet.err='לא הצלחנו לפתוח את התמונה.';renderSheet();return}
   if(ui.sheet)aiExtract({images});
@@ -496,6 +510,55 @@ async function aiIdeas(leaf,category){
   }catch(e){toast(e.message)}
   ui.ideaBusy=null;if(canPull())render();
 }
+
+/* ---------- comments and photos on shopping list items ----------
+   A note is its own shared row, so marking an item on one phone never overwrites a comment written on the other.
+   The pictures are too big for localStorage: they live in the database and in this phone's IndexedDB. */
+const notesOf=id=>S.notes.filter(n=>n.item===id);
+const photosOf=id=>notesOf(id).filter(n=>n.photo);
+const noteText=id=>notesOf(id).find(n=>!n.photo)?.text||'';
+function setNote(id,text){
+  if(!S.list.some(x=>x.id===id)||text.trim()===noteText(id).trim())return;
+  S.notes=S.notes.filter(n=>n.item!==id||n.photo);
+  if(text.trim())S.notes.push({id:'t'+id,item:id,text:text.trim(),t:Date.now()});
+  save();const m=document.getElementById('mk-'+id);if(m)m.innerHTML=markHTML(id);
+}
+const markHTML=id=>{const p=photosOf(id).length,a=[noteText(id)?'הערה':'',p===1?'תמונה':p?p+' תמונות':''].filter(Boolean);return a.length?'★ '+a.join(' · '):''};
+const pics={};let idb;
+const idbOpen=()=>idb??=new Promise((ok,no)=>{const r=indexedDB.open('mamevashlim-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbDo(mode,fn){try{const d=await idbOpen();return await new Promise((ok,no)=>{const q=fn(d.transaction('p',mode).objectStore('p'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}catch(e){}}
+async function addPhotos(id,files){
+  for(const f of [...files].slice(0,6)){
+    let data;try{data=await shrink(f,1100,.75)}catch(e){toast('לא הצלחנו לפתוח את התמונה');continue}
+    if(!S.list.some(x=>x.id===id))return;
+    const pid='p'+uid()+uid();pics[pid]=data;S.notes.push({id:pid,item:id,photo:true,t:Date.now()});unsent.push(pid);save();
+    await idbDo('readwrite',s=>s.put(data,pid));
+  }
+  render();
+}
+// Sends photos taken here and fetches the ones this phone doesn't have yet, so they also show without reception.
+let picBusy=false;
+async function syncPics(){
+  if(picBusy||!code)return;picBusy=true;let got=false;
+  try{
+    for(const id of[...unsent]){
+      const data=pics[id]||await idbDo('readonly',s=>s.get(id));
+      if(data&&S.notes.some(n=>n.id===id))await rpc('food_photo_put',{p_code:code,p_id:id,p_data:data},60000);
+      unsent=unsent.filter(x=>x!==id);persist();
+    }
+    for(const n of S.notes)if(n.photo&&!pics[n.id]&&S.list.some(x=>x.id===n.item)){
+      let data=await idbDo('readonly',s=>s.get(n.id));
+      if(!data){data=await rpc('food_photo_get',{p_code:code,p_id:n.id},60000);if(data)await idbDo('readwrite',s=>s.put(data,n.id))}
+      if(data){pics[n.id]=data;got=true}
+    }
+    for(const k of await idbDo('readonly',s=>s.getAllKeys())||[])if(!S.notes.some(n=>n.id===k)&&ui.undo==null)await idbDo('readwrite',s=>s.delete(k));
+  }catch(e){}
+  picBusy=false;
+  if(got)document.querySelectorAll('[data-pic]').forEach(b=>{if(pics[b.dataset.pic])b.innerHTML=picHTML(b.dataset.pic)});
+}
+const picHTML=id=>pics[id]?`<img src="data:image/jpeg;base64,${esc(pics[id])}" alt="תמונה של המוצר">`:'<span class="muted small">טוען…</span>';
+const notePanel=i=>`<div class="note"><label class="field" style="margin:0">הערה<textarea id="note-${i.id}" data-note="${i.id}" rows="2" placeholder="למשל: רק 3, קטנים">${esc(noteText(i.id))}</textarea></label>
+  <div class="pics">${photosOf(i.id).map(n=>`<button class="pic" data-a="pic" data-v="${n.id}" data-pic="${n.id}" aria-label="הגדלת התמונה">${picHTML(n.id)}</button>`).join('')}<button class="btn ghost sm" data-a="pickPhoto" data-v="${i.id}">📷 הוספת תמונה</button></div></div>`;
 
 /* ---------- recipe pieces ---------- */
 function nutHTML(r){
@@ -583,11 +646,11 @@ function viewWeek(){
    ${n<4?`<div class="actions"><button class="btn ghost sm" data-a="tab" data-v="my">+ מהמתכונים שלנו</button><button class="btn ghost sm" data-a="tab" data-v="ideas">+ מרעיונות חדשים</button></div>`:''}`;
 }
 
-function itemRow(i){return`<li class="item ${i.done?'done':''}">
+function itemRow(i){return`<li class="item ${i.done?'done':''} ${ui.item===i.id?'open':''}">
   <button class="ck" data-a="tick" data-v="${i.id}" aria-label="${i.done?'בטל סימון':'סמן'}: ${esc(i.n)}"></button>
-  <div class="it-txt"><span>${esc(i.n)}</span>${i.src?`<small>${esc(i.src)}</small>`:''}</div>
+  <button class="it-txt" data-a="item" data-v="${i.id}" aria-expanded="${ui.item===i.id}"><span class="nm">${esc(i.n)}${CHEV}</span><span class="mk" id="mk-${i.id}">${markHTML(i.id)}</span>${i.src?`<small>${esc(i.src)}</small>`:''}</button>
   <input class="qty" id="qty-${i.id}" data-id="${i.id}" value="${esc(qtyStr(i))}" placeholder="כמות" aria-label="כמות ${esc(i.n)}">
-  <button class="x" data-a="del" data-v="${i.id}" aria-label="הסר ${esc(i.n)}">✕</button></li>`}
+  <button class="x" data-a="del" data-v="${i.id}" aria-label="הסר ${esc(i.n)}">✕</button>${ui.item===i.id?notePanel(i):''}</li>`}
 function viewList(){
   const act=S.list.filter(i=>!i.done), done=S.list.filter(i=>i.done);
   const groups=S.order.map(c=>[c,S.list.filter(i=>i.c===c)]).filter(([,a])=>a.length);
@@ -626,6 +689,9 @@ function sheetHTML(){
     body=`<p class="lead" style="margin-top:-6px">סדרו לפי המסלול שלכם בסופר, והרשימה תוצג באותו סדר.</p>
      ${S.order.map((c,i)=>`<div class="ord"><span>${CATS[c]}</span><button data-a="mv" data-v="${i}|-1" ${i?'':'disabled'} aria-label="הזז למעלה">▲</button><button data-a="mv" data-v="${i}|1" ${i<S.order.length-1?'':'disabled'} aria-label="הזז למטה">▼</button></div>`).join('')}
      <div class="sh-foot"><button class="btn full" data-a="close">סיום</button></div>`;
+  } else if(s.type==='pic'){
+    title=esc(S.list.find(x=>x.id===S.notes.find(n=>n.id===s.id)?.item)?.n||'תמונה');
+    body=`<div class="bigpic" data-pic="${s.id}">${picHTML(s.id)}</div><button class="del-rec" style="margin-top:14px" data-a="delPic" data-v="${s.id}">מחיקת התמונה</button>`;
   } else if(s.type==='credit'){
     title='יתרת Claude';
     body=s.err?`<p>${s.err}</p>`:!s.d?'<div class="loading"><div class="spin"></div></div>':`<div class="nut"><div class="kcal"><b dir="ltr">$${s.d.left.toFixed(2)}</b><span>נשאר, בערך</span></div><p style="margin:0">בשבוע האחרון: <span dir="ltr">$${s.d.week_cost.toFixed(2)}</span><br>${s.d.week_calls} פעולות</p></div>
@@ -727,6 +793,10 @@ const A={
  tick(id){const it=S.list.find(i=>i.id===id);it.done=!it.done;save();render()},
  del(id){const it=S.list.find(i=>i.id===id);if(!it)return;const u=removeItems([it]);render();toast(`${it.n} הוסר`,u)},
  bought(){const d=S.list.filter(i=>i.done),u=removeItems(d);render();toast(d.length===1?`${d[0].n} נקנה`:`${d.length} פריטים נקנו`,u)},
+ item(id){ui.item=ui.item===id?null:id;render()},
+ pickPhoto(id){const f=document.getElementById('itemPhoto');f.value='';f.dataset.item=id;f.click()},
+ pic(id){ui.sheet={type:'pic',id};renderSheet()},
+ delPic(id){S.notes=S.notes.filter(n=>n.id!==id);ui.sheet=null;save();render()},
  undo(){const u=ui.undo;ui.undo=null;document.getElementById('toast').hidden=true;u?.()},
  stEdit(){ui.stEdit=!ui.stEdit;render()},
  stAdd(i){const s=S.staples[+i],here=S.list.filter(x=>x.n===s.n),open=here.filter(x=>!x.done);
@@ -744,13 +814,17 @@ const A={
    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)},
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;e.preventDefault();A[t.dataset.a]?.(t.dataset.v,t)});
+let noteT;
 document.addEventListener('input',e=>{
+  if(e.target.dataset.note){const{note}=e.target.dataset,v=e.target.value;clearTimeout(noteT);noteT=setTimeout(()=>setNote(note,v),800)}
   if(e.target.id==='voiceText'&&ui.sheet&&!ui.sheet.recording)ui.sheet.voiceText=e.target.value;
   if(e.target.id==='q'){ui.q=e.target.value;document.getElementById('mylist').innerHTML=myList()}
   if(e.target.id==='addInput'){const v=e.target.value.trim();const g=document.getElementById('guess');
     if(!v){g.textContent='';return}const p=parseLine(v+' ');g.textContent=`יתווסף למחלקה: ${CATS[guess(p.n||v)]}${p.q!=null?` · כמות: ${qtyStr(p)}`:''}`}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='itemPhoto'&&e.target.files.length)addPhotos(e.target.dataset.item,e.target.files);
+  if(e.target.dataset.note)setNote(e.target.dataset.note,e.target.value);
   if(e.target.id==='photoIn'&&e.target.files.length)aiPhotos(e.target.files);
   if(e.target.classList.contains('qty')){const it=S.list.find(i=>i.id===e.target.dataset.id);Object.assign(it,parseQU(e.target.value));save();e.target.value=qtyStr(it)}
 });
