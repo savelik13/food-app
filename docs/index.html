@@ -153,8 +153,7 @@ ul.items{list-style:none;margin:0;padding:0}
 .qty:focus{border-color:var(--accent);background:var(--surface);color:var(--ink)}
 .x{width:28px;height:28px;border-radius:8px;color:var(--muted);font-size:14px}
 .x:hover{color:var(--danger)}
-.bought-h{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 6px}
-.bought-h button{font-size:14px;color:var(--accent);font-weight:500}
+.undo{font-weight:700;text-decoration:underline;margin-inline-start:10px;padding:4px}
 .reset{display:block;margin:28px auto 0;font-size:13px;color:var(--muted);text-decoration:underline}
 
 /* tab bar */
@@ -292,7 +291,8 @@ const NORM={'ק"ג':'ק״ג','קילו':'ק״ג','גר׳':'גרם',"גר'":'גר
 const PLUR={'כוס':'כוסות','כף':'כפות','כפית':'כפיות','צרור':'צרורות','קופסה':'קופסאות','מיכל':'מיכלים','חבילה':'חבילות','סלסלה':'סלסלות','ראש':'ראשים','בקבוק':'בקבוקים'};
 const GUESS=[
  ['hyg',['נייר טואלט','שמפו','משחת שיניים','מברשת שיניים','דאודורנט','טיטולים','סבון ידיים','מרכך שיער']],
- ['clean',['סבון כלים','אבקת כביסה','ג׳ל כביסה','מרכך כביסה','אקונומיקה','שקיות','נייר כסף','נייר אפייה','נייר סופג','מגבונים','ספוג','ניקוי']],
+ ['clean',['סבון כלים','אבקת כביסה','ג׳ל כביסה','מרכך כביסה','אקונומיקה','שקיות','נייר כסף','נייר אפייה','נייר סופג','מגבונים','ספוג','ניקוי','מדיח','סוללות','נרות','מפיות','חד פעמי','אלומיניום','מטלי']],
+ ['hyg',['סבון','טישו','תחבושות','מגבת']],
  ['dry',['חלב קוקוס','פירורי לחם','רסק','מרוסקות','שימורי','בקופסה','רוטב עגבניות']],
  ['dairy',['שמנת','חלב','ביצ','גבינ','חמאה','יוגורט','פרמזן','מוצרלה','קוטג','לבנה']],
  ['spice',['מלח','פלפל שחור','פפריקה','כמון','כורכום','שמן','סויה','טריאקי','חרדל','אבקת מרק','תבלין','בהרט','חומץ','דבש','סילאן','קארי','דפנה','קטשופ','מיונז']],
@@ -301,7 +301,7 @@ const GUESS=[
  ['meat',['עוף','חזה','שוקיים','כרעי','פרגיות','בשר','טחון','בקר','הודו','סלמון','דג','דניס','אמנון','סינטה','צלי','כבד','נקניק']],
  ['bakery',['לחם','פית','לחמני','בגט','חלה','טורטיה']],
  ['dry',['אורז','פסטה','קמח','עדשים','חומוס','שעועית','סוכר','קוסקוס','בורגול','פתיתים','טחינה','אטריות','שומשום','פנה','שיבולת','קורנפלקס','קפה','תה']],
- ['veg',['עגבני','מלפפון','בצל','שום','גזר','תפוח','פלפל','קישוא','חציל','לימון','פטרוזיליה','שמיר','כוסברה','סלרי','פטריות','חסה','בטטה','רוזמרין','בננה','אבוקדו','תרד','ברוקולי','כרוב','בזיליקום','ג׳ינג׳ר','נענע','ענבים','תפוז','אבטיח']],
+ ['veg',['עגבני','מלפפון','בצל','שום','גזר','תפוח','פלפל','קישוא','חציל','לימון','פטרוזיליה','שמיר','כוסברה','סלרי','פטריות','חסה','בטטה','רוזמרין','בננ','אגס','אפרסק','מנגו','תות','מלון','קלמנטינ','פירות','ירקות','אבוקדו','תרד','ברוקולי','כרוב','בזיליקום','ג׳ינג׳ר','נענע','ענבים','תפוז','אבטיח']],
 ];
 
 /* ---------- state ---------- */
@@ -398,7 +398,7 @@ function migrate(){
   const ex=seed().list;
   for(const x of o.list)if(!x.done&&!ex.some(e=>e.n===x.n&&e.q===x.q)&&!onList(x.n))S.list.push(x);
 }
-const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,boughtOpen:false,sheet:null,nutBusy:{},ideaBusy:null,credit:null};
+const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,sheet:null,nutBusy:{},ideaBusy:null,credit:null};
 try{const t=localStorage.getItem(KEY+'-tab'); if(t)ui.tab=t}catch(e){}
 
 /* ---------- helpers ---------- */
@@ -420,11 +420,18 @@ function parseLine(s){s=s.trim().replace(/\s+/g,' ');let q=null;const m=s.match(
 function parseQU(s){const m=s.trim().match(new RegExp('^'+NUMRE+'?\\s*(.*)$'));const u=(m[2]||'').trim();return{q:toNum(m[1]),u:NORM[u]||u}}
 const roundQ=q=>q==null?null:q>=10?Math.round(q):Math.round(q*4)/4;
 const scaleIng=(r,serv)=>r.ing.map(i=>({...i,q:i.q==null?null:roundQ(i.q*serv/r.serv)}));
+const SORDER=['dairy','veg','meat','dry','bakery','spice','frozen','drink','other','clean','hyg'];
+const stapleRank=s=>{const c=s.c==='other'?guess(s.n):s.c,r=SORDER.indexOf(c)*10;
+  return c!=='dairy'?r:r+(/^חלב/.test(s.n)?(/סויה|שקדים|שיבולת|אורז/.test(s.n)?1:0):/ביצ/.test(s.n)?2:3)};
+const sortedStaples=()=>S.staples.map((s,i)=>[s,i]).sort((a,b)=>stapleRank(a[0])-stapleRank(b[0])||a[1]-b[1]);
 const onList=n=>S.list.some(i=>!i.done&&i.n===n);
 function addToList(items,src){let added=0;for(const it of items){const ex=S.list.find(x=>!x.done&&x.n===it.n&&x.u===it.u);
   if(ex){if(ex.q!=null&&it.q!=null)ex.q=roundQ(ex.q+it.q);continue}
   S.list.push({id:uid(),n:it.n,q:it.q??null,u:it.u||'',c:it.c||guess(it.n),src:src||'',done:false});added++}save();return added}
-let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2200)}
+// Removes items from the shopping list; returns a function that puts them back.
+function removeItems(items){const ids=new Set(items.map(x=>x.id));S.list=S.list.filter(x=>!ids.has(x.id));save();
+  return()=>{S.list=[...S.list.filter(x=>!ids.has(x.id)),...items].sort((a,b)=>a.t-b.t);save();render()}}
+let tt;function toast(m,undo){const t=document.getElementById('toast');ui.undo=undo||null;t.innerHTML=esc(m)+(undo?' <button class="undo" data-a="undo">ביטול</button>':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:2200)}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,voiceBase='';
 function micStart(){
@@ -577,24 +584,23 @@ function viewWeek(){
 }
 
 function itemRow(i){return`<li class="item ${i.done?'done':''}">
-  <button class="ck" data-a="tick" data-v="${i.id}" aria-label="${i.done?'בטל סימון':'סמן כנקנה'}: ${esc(i.n)}"></button>
+  <button class="ck" data-a="tick" data-v="${i.id}" aria-label="${i.done?'בטל סימון':'סמן'}: ${esc(i.n)}"></button>
   <div class="it-txt"><span>${esc(i.n)}</span>${i.src?`<small>${esc(i.src)}</small>`:''}</div>
   <input class="qty" id="qty-${i.id}" data-id="${i.id}" value="${esc(qtyStr(i))}" placeholder="כמות" aria-label="כמות ${esc(i.n)}">
   <button class="x" data-a="del" data-v="${i.id}" aria-label="הסר ${esc(i.n)}">✕</button></li>`}
 function viewList(){
   const act=S.list.filter(i=>!i.done), done=S.list.filter(i=>i.done);
-  const groups=S.order.map(c=>[c,act.filter(i=>i.c===c)]).filter(([,a])=>a.length);
-  return`<h2>רשימת קניות</h2><p class="lead">${act.length?`${act.length} פריטים לקנות, מסודרים לפי מחלקות ביוחננוף מבקיעים.`:S.list.length?'הכול נקנה.':'הרשימה ריקה.'}</p>
+  const groups=S.order.map(c=>[c,S.list.filter(i=>i.c===c)]).filter(([,a])=>a.length);
+  return`<h2>רשימת קניות</h2><p class="lead">${act.length?`${act.length} פריטים לקנות, מסודרים לפי מחלקות ביוחננוף מבקיעים.`:S.list.length?'הכול סומן.':'הרשימה ריקה.'}</p>
   <form id="addForm" class="add" autocomplete="off"><input id="addInput" placeholder="מה להוסיף? למשל: 2 ק״ג עגבניות" aria-label="פריט להוספה"><button class="btn" type="submit">הוסף</button></form>
   <div id="guess" class="muted small"></div>
   <section class="card staples"><div class="st-head"><h3>נגמר משהו מהבית?</h3><button data-a="stEdit">${ui.stEdit?'סיום':'עריכה'}</button></div>
-   <div class="chips">${S.staples.map((s,i)=>`<button class="chip ${!ui.stEdit&&onList(s.n)?'listed':''}" data-a="${ui.stEdit?'stDel':'stAdd'}" data-v="${i}">${esc(s.n)}${ui.stEdit?' ✕':onList(s.n)?' ✓':''}</button>`).join('')}</div>
+   <div class="chips">${sortedStaples().map(([s,i])=>{const on=!ui.stEdit&&S.list.some(x=>x.n===s.n);return`<button class="chip ${on?'listed':''}" data-a="${ui.stEdit?'stDel':'stAdd'}" data-v="${i}" ${ui.stEdit?'':`aria-pressed="${on}"`}>${esc(s.n)}${ui.stEdit?' ✕':on?' ✓':''}</button>`}).join('')}</div>
    ${ui.stEdit?`<form id="stForm" class="st-form"><input id="stInput" placeholder="מוצר שבדרך כלל יש בבית" aria-label="מצרך יסוד חדש"><button class="btn sm" type="submit">הוסף</button></form>
-   <p class="muted small" style="margin:8px 0 0">מצרכי יסוד מופיעים באפור בעמוד המצרכים של כל מתכון.</p>`:'<p class="muted small" style="margin:8px 0 0">הקישו על מוצר שנגמר, והוא יתווסף לרשימה.</p>'}
+   <p class="muted small" style="margin:8px 0 0">מצרכי יסוד מופיעים באפור בעמוד המצרכים של כל מתכון.</p>`:'<p class="muted small" style="margin:8px 0 0">הקישו על מוצר שנגמר כדי להוסיף אותו לרשימה. הקשה נוספת מבטלת.</p>'}
   </section>
-  ${groups.map(([c,a])=>`<section class="grp"><h3>${CATS[c]} <span class="count">${a.length}</span></h3><ul class="card items">${a.map(itemRow).join('')}</ul></section>`).join('')}
-  ${done.length?`<div class="bought-h"><button data-a="bought" aria-expanded="${ui.boughtOpen}">${ui.boughtOpen?'▾':'▸'} נקנו (${done.length})</button><button data-a="clearDone">נקה</button></div>
-   ${ui.boughtOpen?`<ul class="card items">${done.map(itemRow).join('')}</ul>`:''}`:''}`;
+  ${groups.map(([c,a])=>`<section class="grp"><h3>${CATS[c]} <span class="count">${a.filter(i=>!i.done).length}</span></h3><ul class="card items">${a.map(itemRow).join('')}</ul></section>`).join('')}
+  ${done.length?`<button class="btn full" data-a="bought">נקנה (${done.length})</button>`:''}`;
 }
 
 /* ---------- sheets ---------- */
@@ -719,11 +725,14 @@ const A={
    const r=S.my.find(x=>x.id===id);S.my=S.my.filter(x=>x.id!==id);S.week=S.week.filter(w=>w.id!==id);save();
    ui.sheet=null;ui.open=null;render();toast(`${r?r.name:'המתכון'} נמחק`)},
  tick(id){const it=S.list.find(i=>i.id===id);it.done=!it.done;save();render()},
- del(id){const it=S.list.find(i=>i.id===id);S.list=S.list.filter(i=>i.id!==id);save();render();toast(`${it.n} הוסר`)},
- bought(){ui.boughtOpen=!ui.boughtOpen;render()},
- clearDone(){S.list=S.list.filter(i=>!i.done);save();render();toast('הפריטים שנקנו נוקו')},
+ del(id){const it=S.list.find(i=>i.id===id);if(!it)return;const u=removeItems([it]);render();toast(`${it.n} הוסר`,u)},
+ bought(){const d=S.list.filter(i=>i.done),u=removeItems(d);render();toast(d.length===1?`${d[0].n} נקנה`:`${d.length} פריטים נקנו`,u)},
+ undo(){const u=ui.undo;ui.undo=null;document.getElementById('toast').hidden=true;u?.()},
  stEdit(){ui.stEdit=!ui.stEdit;render()},
- stAdd(i){const s=S.staples[+i];if(onList(s.n)){toast(`${s.n} כבר ברשימה`);return}addToList([{n:s.n,q:null,u:'',c:s.c}],'נגמר בבית');render();toast(`${s.n} נוסף לרשימה`)},
+ stAdd(i){const s=S.staples[+i],here=S.list.filter(x=>x.n===s.n),open=here.filter(x=>!x.done);
+   if(open.length){const u=removeItems(open);render();toast(`${s.n} ירד מהרשימה`,u);return}
+   if(here.length){toast(`${s.n} כבר מסומן ברשימה`);return}
+   addToList([{n:s.n,q:null,u:'',c:s.c}],'נגמר בבית');render();toast(`${s.n} נוסף לרשימה`)},
  stDel(i){S.staples.splice(+i,1);save();render()},
  orderOpen(){ui.sheet={type:'order'};renderSheet()},
  mv(v){const[i,d]=v.split('|').map(Number);const o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];save();render()},
