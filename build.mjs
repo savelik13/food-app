@@ -2,8 +2,10 @@
 // Run: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 
 const src = readFileSync('mockup/index.html', 'utf8');
+const version = createHash('sha256').update(src).digest('hex').slice(0, 10); // lets open apps notice an update
 mkdirSync('docs', { recursive: true });
 
 const head = `<!doctype html>
@@ -28,7 +30,7 @@ img{max-width:100%}
 </head>
 <body>
 `;
-writeFileSync('docs/index.html', head + src + '\n</body>\n</html>\n');
+writeFileSync('docs/index.html', head + src.replace("const VERSION='dev'", `const VERSION='${version}'`) + '\n</body>\n</html>\n');
 
 writeFileSync('docs/manifest.json', JSON.stringify({
   name: 'מה מבשלים?',
