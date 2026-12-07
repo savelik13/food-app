@@ -4,7 +4,7 @@ Weekly cooking app for the two of us: our recipes, new recipe ideas, this week's
 
 ## Current version
 
-A clickable prototype with sample data. Changes are saved only on the phone where they are made, so the two phones don't sync yet.
+Both phones share one set of data in Supabase. Each phone asks once for the household code, which is shown by running `supabase/setup.sql` in the Supabase SQL Editor. Never put the code in this public repository.
 
 ## Updating the site
 
