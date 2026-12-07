@@ -303,15 +303,17 @@ function seed(){
    server, so whatever differs from it is a local change still to be sent (this also covers offline edits). */
 const SB_URL='https://qbpudagybniwztlkbfgo.supabase.co';
 const SB_KEY='sb_publishable_a1s-m6k12Dis2cy42s4wSw_8BasdbcQ'; // public by design; the household code is what protects the data
-const blank=()=>({my:[],week:[],list:[],order:null,staples:null});
+const blank=()=>({my:[],ideas:[],week:[],list:[],order:null,staples:null});
 let S=blank(),shadow={},rev=0,code='';
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S&&d.code)({S,shadow,rev,code}=d)}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({S,shadow,rev,code}))}catch(e){}}
+S.ideas??=[];if(S.my.some(r=>r.idea))fromMap(toMap());
 let syncT;function save(){toMap();persist();clearTimeout(syncT);syncT=setTimeout(sync,300)}
 const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v??null);
 function toMap(){
   const m={},now=Date.now();
   S.my.forEach((r,i)=>{r.t??=now-i;m['recipe|'+r.id]=r});
+  S.ideas.forEach(r=>{m['recipe|'+r.id]=r});
   S.week.forEach((w,i)=>{w.t??=now+i;w.wid??=uid();m['week|'+w.wid]=w});
   S.list.forEach((x,i)=>{x.t??=now+i;m['list|'+x.id]=x});
   for(const k of['order','staples'])if(S[k])m['setting|'+k]={v:S[k]};
@@ -319,7 +321,8 @@ function toMap(){
 }
 function fromMap(m){
   const of=k=>Object.keys(m).filter(x=>x.startsWith(k+'|')).map(x=>m[x]).sort((a,b)=>a.t-b.t);
-  S={my:of('recipe').reverse(),week:of('week'),list:of('list'),order:m['setting|order']?.v||null,staples:m['setting|staples']?.v||null};
+  const rs=of('recipe').reverse();
+  S={my:rs.filter(r=>!r.idea),ideas:rs.filter(r=>r.idea),week:of('week'),list:of('list'),order:m['setting|order']?.v||null,staples:m['setting|staples']?.v||null};
 }
 async function rpc(fn,body){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
@@ -374,13 +377,14 @@ function migrate(){
   const ex=seed().list;
   for(const x of o.list)if(!x.done&&!ex.some(e=>e.n===x.n&&e.q===x.q)&&!onList(x.n))S.list.push(x);
 }
-const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,boughtOpen:false,sheet:null};
+const ui={tab:'my',open:null,q:'',ip:[],ft:'all',fd:'all',serv:{},stEdit:false,boughtOpen:false,sheet:null,nutBusy:{},ideaBusy:null,credit:null};
 try{const t=localStorage.getItem(KEY+'-tab'); if(t)ui.tab=t}catch(e){}
 
 /* ---------- helpers ---------- */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const find=id=>S.my.find(r=>r.id===id)||IDEAS.find(r=>r.id===id);
-const isIdea=id=>IDEAS.some(r=>r.id===id);
+const allIdeas=()=>[...S.ideas,...IDEAS];
+const find=id=>S.my.find(r=>r.id===id)||allIdeas().find(r=>r.id===id);
+const isIdea=id=>allIdeas().some(r=>r.id===id);
 const iconOf=r=>ICON[r.cat]||'🍽️';
 const isStaple=n=>S.staples.some(s=>s.n===n);
 const guess=n=>{for(const [c,ks] of GUESS) if(ks.some(k=>n.includes(k))) return c; return 'other'};
@@ -416,9 +420,58 @@ function micStart(){
 function micStop(){const s=ui.sheet;if(!s)return;s.recording=false;const t=document.getElementById('voiceText');if(t)s.voiceText=t.value;try{rec&&rec.stop()}catch(e){}}
 const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
+/* ---------- AI (supabase/functions/ai) ---------- */
+const AIERR={wrong_code:'קוד הבית לא נכון.',day_limit:'הגענו למגבלת השימוש היומית ב־Claude. נסו שוב מחר.',no_credit:'נגמר הקרדיט של Claude. צריך לטעון עוד.',bad_key:'מפתח ה־API של Claude חסר או שגוי.',
+ busy:'Claude עמוס כרגע. נסו שוב בעוד דקה.',link_failed:'האתר לא מאפשר לקרוא את הקישור. צלמו את המסך והעלו כצילום.',not_recipe:'לא מצאנו כאן מתכון.'};
+async function ai(action,body){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),150000);
+  try{
+    const r=await fetch(SB_URL+'/functions/v1/ai',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({action,code,...body}),signal:c.signal});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.error)throw new Error(AIERR[d.error]||'משהו השתבש. נסו שוב.');
+    return d;
+  }catch(e){throw /[א-ת]/.test(e.message)?e:new Error('לא הצלחנו להגיע ל־Claude. בדקו את האינטרנט ונסו שוב.')}
+  finally{clearTimeout(t)}
+}
+const ingLines=ing=>ing.map(i=>[qtyStr(i),i.n].filter(Boolean).join(' ')).join('\n');
+async function aiExtract(body){
+  const s=ui.sheet,from=s.step;s.step='loading';s.err='';renderSheet();
+  try{
+    const{recipe:r}=await ai('extract',body);if(ui.sheet!==s)return;
+    s.step='review';s.draft={ai:true,name:r.name,cat:r.cat,serv:r.serv,time:r.time||'',ing:ingLines(r.ing),steps:r.steps.join('\n'),nut:r.nut,cats:Object.fromEntries(r.ing.map(i=>[i.n,i.c]))};
+  }catch(e){if(ui.sheet!==s)return;s.step=from;s.err=e.message}
+  renderSheet();
+}
+function shrink(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};im.onerror=no;im.src=URL.createObjectURL(file)})}
+async function aiPhotos(files){
+  let images;try{images=await Promise.all([...files].slice(0,4).map(shrink))}catch(e){ui.sheet.err='לא הצלחנו לפתוח את התמונה.';renderSheet();return}
+  if(ui.sheet)aiExtract({images});
+}
+const nutKey=r=>canon([r.serv,r.ing.map(i=>[i.n,i.q,i.u])]);
+async function aiNut(id){
+  const r=S.my.find(x=>x.id===id);if(!r||!r.ing.length||ui.nutBusy[id])return;
+  ui.nutBusy[id]=true;const k=nutKey(r);
+  try{const{nut}=await ai('nutrition',{recipe:{name:r.name,servings:r.serv,ingredients:ingLines(r.ing)}});
+    const now=S.my.find(x=>x.id===id);if(now&&nutKey(now)===k){now.nut=nut;save()}}
+  catch(e){toast(e.message)}
+  delete ui.nutBusy[id];if(canPull())render();
+}
+async function aiIdeas(leaf,category){
+  if(ui.ideaBusy)return;ui.ideaBusy=leaf;render();
+  try{
+    const{recipes}=await ai('ideas',{category,maxTime:ui.ft==='all'?0:+ui.ft,diff:ui.fd==='all'?'':ui.fd,avoid:[...allIdeas().filter(r=>r.leaf===leaf),...S.my].map(r=>r.name)});
+    const t=Date.now();
+    S.ideas.unshift(...recipes.filter(r=>!/טונה/.test(JSON.stringify(r))).map((r,i)=>({...r,id:'a'+uid(),idea:true,leaf,t:t-i})));
+    const extra=S.ideas.filter(r=>!S.week.some(w=>w.id===r.id)).slice(60);S.ideas=S.ideas.filter(r=>!extra.includes(r));
+    save();toast('נוספו רעיונות חדשים');
+  }catch(e){toast(e.message)}
+  ui.ideaBusy=null;if(canPull())render();
+}
+
 /* ---------- recipe pieces ---------- */
 function nutHTML(r){
-  if(!r.nut)return'<p class="muted small">הערכה תזונתית תחושב אוטומטית כשנחבר את Claude.</p>';
+  if(!r.nut)return ui.nutBusy[r.id]?'<p class="muted small">Claude מחשב…</p>':r.ing.length?`<button class="btn ghost sm" data-a="nut" data-v="${r.id}">חשב ערכים תזונתיים</button>`:'<p class="muted small">הוסיפו מצרכים כדי לחשב.</p>';
   const[k,...v]=r.nut;
   return`<div class="nut"><div class="kcal"><b>${k}</b><span>קלוריות למנה</span></div>
   <dl class="nv">${NUTL.map(([l,u,sub],i)=>`<dt class="${sub?'sub':''}">${l}</dt><dd>${fmtQ(v[i])} ${u}</dd>`).join('')}</dl></div>
@@ -462,20 +515,21 @@ function viewMy(){return`<h2>המתכונים שלנו</h2>
  <p class="lead">${S.my.length} מתכונים. הקישו על מתכון לראות מצרכים, הוראות וערכים תזונתיים.</p>
  <div class="search"><input id="q" type="search" placeholder="חיפוש לפי שם או מצרך…" value="${esc(ui.q)}" autocomplete="off" aria-label="חיפוש מתכון"></div>
  <div id="mylist" class="stack">${myList()}</div>
- ${S.my.length?'<button class="reset" data-a="backup">שמירת גיבוי</button>':''}`}
+ ${S.my.length?'<button class="reset" data-a="backup">שמירת גיבוי</button>':''}
+ <button class="reset" style="margin-top:12px" data-a="credit">יתרת Claude</button>`}
 
 function viewIdeas(){
   const [a,b]=ui.ip; const node=TREE.find(n=>n.k===a); const sub=node&&node.ch&&node.ch.find(c=>c.k===b);
   let crumbs=`<nav class="crumbs"><button data-a="ip" data-v="">כל הקטגוריות</button>`;
   if(node)crumbs+=` ‹ ${sub?`<button data-a="ip" data-v="${a}">${node.name}</button> ‹ <span>${sub.name}</span>`:`<span>${node.name}</span>`}`;
   crumbs+='</nav>';
-  const count=k=>IDEAS.filter(r=>r.leaf===k).length;
+  const count=k=>allIdeas().filter(r=>r.leaf===k).length;
   if(!node)return`<h2>רעיונות חדשים</h2><p class="lead">בחרו קטגוריה ואז תת־קטגוריה, ותקבלו הצעות למתכונים. טונה לא תופיע אף פעם.</p>
    <div class="grid">${TREE.map(n=>`<button class="card cat" data-a="ip" data-v="${n.k}"><span class="ic" aria-hidden="true">${n.ic}</span><b>${n.name}</b><span class="muted small">${n.ch?n.ch.map(c=>c.name).join(' · '):count(n.k)+' רעיונות'}${n.note?' · '+n.note:''}</span></button>`).join('')}</div>`;
   if(node.ch&&!sub)return`${crumbs}<h2>${node.ic} ${node.name}</h2><p class="lead">איזה סוג?</p>
    <div class="grid">${node.ch.map(c=>`<button class="card cat" data-a="ip" data-v="${a}/${c.k}"><span class="ic" aria-hidden="true">${c.ic}</span><b>${c.name}</b><span class="muted small">${count(c.k)} רעיונות</span></button>`).join('')}</div>`;
   const leaf=sub?sub.k:node.k, title=sub?sub.name:node.name;
-  const rs=IDEAS.filter(r=>r.leaf===leaf&&(ui.ft==='all'||r.time<=+ui.ft)&&(ui.fd==='all'||r.diff===ui.fd));
+  const rs=allIdeas().filter(r=>r.leaf===leaf&&(ui.ft==='all'||r.time<=+ui.ft)&&(ui.fd==='all'||r.diff===ui.fd));
   const chip=(k,v,l)=>`<button class="chip ${ui[k]===v?'on':''}" data-a="${k}" data-v="${v}">${l}</button>`;
   return`${crumbs}<h2>${(sub||node).ic} ${title}</h2>
    <div class="filters">
@@ -483,7 +537,7 @@ function viewIdeas(){
     <div class="frow">רמת קושי: ${chip('fd','all','הכול')}${chip('fd','קל','קל')}${chip('fd','בינוני','בינוני')}</div>
    </div>
    <div class="stack">${rs.map(r=>recipeCard(r,'idea')).join('')||'<p class="muted empty">אין רעיונות עם הסינון הזה. נסו להרחיב את זמן ההכנה.</p>'}</div>
-   <button class="more" data-a="more">עוד רעיונות ב${title}</button>`;
+   <button class="more" data-a="more" data-v="${leaf}" ${ui.ideaBusy?'disabled':''}>${ui.ideaBusy===leaf?'Claude חושב על רעיונות… עד דקה':`עוד רעיונות מ־Claude: ${title}`}</button>`;
 }
 
 function viewWeek(){
@@ -545,17 +599,23 @@ function sheetHTML(){
     body=`<p class="lead" style="margin-top:-6px">סדרו לפי המסלול שלכם בסופר, והרשימה תוצג באותו סדר.</p>
      ${S.order.map((c,i)=>`<div class="ord"><span>${CATS[c]}</span><button data-a="mv" data-v="${i}|-1" ${i?'':'disabled'} aria-label="הזז למעלה">▲</button><button data-a="mv" data-v="${i}|1" ${i<S.order.length-1?'':'disabled'} aria-label="הזז למטה">▼</button></div>`).join('')}
      <div class="sh-foot"><button class="btn full" data-a="close">סיום</button></div>`;
+  } else if(s.type==='credit'){
+    title='יתרת Claude';
+    body=s.err?`<p>${s.err}</p>`:!s.d?'<div class="loading"><div class="spin"></div></div>':`<div class="nut"><div class="kcal"><b dir="ltr">$${s.d.left.toFixed(2)}</b><span>נשאר, בערך</span></div><p style="margin:0">בשבוע האחרון: <span dir="ltr">$${s.d.week_cost.toFixed(2)}</span><br>${s.d.week_calls} פעולות</p></div>
+     <form id="creditForm" style="margin-top:16px"><label class="field">טענתם קרדיט או שהמספר לא מדויק? הזינו את היתרה האמיתית בדולרים<input id="creditIn" type="number" step="0.01" min="0" inputmode="decimal" required></label><button class="btn full" type="submit">עדכון היתרה</button></form>`;
   } else if(s.type==='add'){
     title=s.editId?'עריכת מתכון':'מתכון חדש';
-    if(s.step==='choose')body=`<p class="lead" style="margin-top:-6px">איך להוסיף?</p>
+    if(s.step==='choose')body=`<p class="lead" style="margin-top:-6px">איך להוסיף? Claude יסדר את המצרכים, השלבים והערכים התזונתיים.</p>
      <div class="opts">
       <button class="opt wide" data-a="addM" data-v="voice"><span class="ic" aria-hidden="true">🎙️</span><b>הקלטה קולית</b><span>ספרו את המתכון בקול, והוא ייכתב בשבילכם</span></button>
-      <button class="opt" disabled><span class="ic" aria-hidden="true">📷</span><b>צילום</b><span>בקרוב</span></button>
-      <button class="opt" disabled><span class="ic" aria-hidden="true">🔗</span><b>קישור</b><span>בקרוב</span></button>
+      <label class="opt"><input type="file" accept="image/*" multiple id="photoIn" class="sr"><span class="ic" aria-hidden="true">📷</span><b>צילום</b><span>דף, מחברת או צילום מסך</span></label>
+      <button class="opt" data-a="addM" data-v="link"><span class="ic" aria-hidden="true">🔗</span><b>קישור</b><span>מתכון מאתר</span></button>
       <button class="opt" data-a="addM" data-v="text"><span class="ic" aria-hidden="true">📋</span><b>הדבקת טקסט</b><span>מוואטסאפ, מייל או פתק</span></button>
       <button class="opt" data-a="addM" data-v="manual"><span class="ic" aria-hidden="true">✍️</span><b>הקלדה ידנית</b><span>מתכון שיש לך בראש</span></button>
      </div>`;
-    if(s.step==='text')body=`<label class="field">הדביקו כאן את המתכון<textarea id="voiceText" placeholder="שם המתכון, מצרכים ואופן הכנה…"></textarea></label><button class="btn full" data-a="extractVoice">המשך</button>`;
+    if(s.step==='loading')body='<div class="loading" role="status"><div class="spin"></div><p>Claude קורא את המתכון… עד דקה</p></div>';
+    if(s.step==='link')body=`<label class="field">קישור למתכון<input type="url" id="linkIn" placeholder="https://…" dir="ltr" value="${esc(s.link||'')}"></label><button class="btn full" data-a="readLink">קרא את המתכון</button>`;
+    if(s.step==='text')body=`<label class="field">הדביקו כאן את המתכון<textarea id="voiceText" placeholder="שם המתכון, מצרכים ואופן הכנה…">${esc(s.voiceText||'')}</textarea></label><button class="btn full" data-a="extractVoice">קרא את המתכון</button>`;
     if(s.step==='voice'){const ok=!!SR&&!s.noVoice;body=ok?`<p class="lead" style="margin-top:-6px">הקישו על המיקרופון וספרו: שם המתכון, המצרכים והכמויות, ואיך מכינים. אפשר לעצור ולהמשיך.</p>
       <div class="mic-wrap"><button class="mic ${s.recording?'on':''}" data-a="mic" aria-label="${s.recording?'עצור הקלטה':'התחל הקלטה'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <p id="micStatus" class="muted small">${s.recording?'מקליט… הקישו שוב כדי לעצור':s.voiceText?'ההקלטה נעצרה. אפשר להמשיך להקליט או לתקן את הטקסט.':'מוכן להקלטה'}</p></div>
@@ -564,8 +624,9 @@ function sheetHTML(){
      :`<div class="ai-note">${s.voiceErr||'הקלטה ישירה לא נתמכת בדפדפן הזה.'} אפשר להקיש על סמל המיקרופון במקלדת של הטלפון ולהכתיב לתוך התיבה.</div>
       <label class="field">הכתיבו או הקלידו את המתכון<textarea id="voiceText" placeholder="שם המתכון, מצרכים ואופן הכנה…">${esc(s.voiceText||'')}</textarea></label>
       <button class="btn full" data-a="extractVoice">צור מתכון מהטקסט</button>`}
-    if(s.step==='review'){const d=s.draft;body=`
-     ${d.ai==='voice'?'<div class="ai-note">הטקסט הוכנס לאופן ההכנה. העבירו את המצרכים לשדה שלהם, אחד בכל שורה. בקרוב Claude יעשה את זה בשבילכם.</div>':''}
+    if(s.err&&s.step!=='loading')body=`<div class="ai-note" role="alert">${s.err}${/text|voice/.test(s.step)?' <button data-a="manualText" style="text-decoration:underline">להמשיך בלי Claude</button>':''}</div>`+body;
+    if(s.step==='review'){const d=s.draft;body=`${d.ai===true?'<div class="ai-note">זה מה ש־Claude הבין. בדקו ותקנו לפני השמירה.</div>':''}
+     ${d.ai==='voice'?'<div class="ai-note">הטקסט הוכנס לאופן ההכנה. העבירו את המצרכים לשדה שלהם, אחד בכל שורה.</div>':''}
      ${s.editId?'<p class="lead" style="margin-top:-6px">שנו מצרכים, כמויות או שלבים. כל מצרך בשורה נפרדת, למשל: 2 כוסות אורז.</p>':''}
      <form id="recForm">
       <label class="field">שם המתכון<input id="f-name" value="${esc(d.name)}" required></label>
@@ -609,10 +670,12 @@ const A={
  serv(v){const[id,d]=v.split('|');const r=find(id);ui.serv[id]=Math.max(1,Math.min(16,(ui.serv[id]||r.serv)+ +d));render()},
  addWeek(id){const r=find(id);const serv=isIdea(id)?(ui.serv[id]||r.serv):r.serv;S.week.push({id,serv});save();render();
    ui.sheet={type:'ing',widx:S.week.length-1,checked:new Set()};renderSheet()},
- saveIdea(id){const r=find(id);S.my.push({...JSON.parse(JSON.stringify(r)),id:'m'+uid(),origId:id,leaf:undefined});save();toast('נשמר במתכונים שלנו');render()},
+ saveIdea(id){const r=find(id);S.my.push({...JSON.parse(JSON.stringify(r)),id:'m'+uid(),origId:id,leaf:undefined,idea:undefined,t:undefined});save();toast('נשמר במתכונים שלנו');render()},
  ip(v){ui.ip=v?v.split('/'):[];ui.open=null;render();scrollTo(0,0)},
  ft(v){ui.ft=v;render()}, fd(v){ui.fd=v;render()},
- more(){toast('בקרוב: Claude יציע כאן מתכונים חדשים')},
+ more(v){const n=TREE.find(x=>x.k===v||x.ch?.some(c=>c.k===v)),c=n.ch?.find(x=>x.k===v);aiIdeas(v,c?n.name+' - '+c.name:n.name)},
+ nut(id){aiNut(id);render()},
+ credit(){ui.sheet={type:'credit',d:null};renderSheet();const s=ui.sheet;rpc('food_credit',{p_code:code}).then(d=>s.d=d,()=>s.err='לא הצלחנו לבדוק.').then(()=>{if(ui.sheet===s)renderSheet()})},
  ingSheet(i){ui.sheet={type:'ing',widx:+i,checked:new Set()};renderSheet()},
  recSheet(i){ui.sheet={type:'recipe',widx:+i};renderSheet()},
  cooked(i){const r=find(S.week[+i].id);S.week.splice(+i,1);save();render();toast(`בתיאבון! ${r.name} ירד מהשבוע`)},
@@ -625,11 +688,12 @@ const A={
  extractVoice(){const s=ui.sheet,t=document.getElementById('voiceText');const text=(t?t.value:s.voiceText||'').trim();
    if(!text){toast('עוד לא נקלט טקסט');return}
    if(s.recording){s.recording=false;try{rec.abort()}catch(e){}}
-   s.step='review';
-     s.draft={ai:'voice',name:'',cat:'אחר',serv:4,time:'',ing:'',steps:text.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean).join('\n')};renderSheet()},
+   s.voiceText=text;aiExtract({text})},
+ manualText(){const s=ui.sheet,text=document.getElementById('voiceText').value;s.step='review';s.err='';s.draft={ai:'voice',name:'',cat:'אחר',serv:4,time:'',ing:'',steps:text.split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean).join('\n')};renderSheet()},
+ readLink(){const v=document.getElementById('linkIn').value.trim().match(/https?:\/\/\S+/)?.[0];if(!v){toast('הדביקו קישור שמתחיל ב־https');return}ui.sheet.link=v;aiExtract({url:v})},
  editRec(id){const r=S.my.find(x=>x.id===id);if(!r)return;
    ui.sheet={type:'add',step:'review',editId:id,draft:{name:r.name,cat:r.cat,serv:r.serv,time:r.time||'',
-     ing:r.ing.map(i=>[qtyStr(i),i.n].filter(Boolean).join(' ')).join('\n'),steps:r.steps.join('\n')}};renderSheet()},
+     ing:ingLines(r.ing),steps:r.steps.join('\n'),nut:r.nut,cats:Object.fromEntries(r.ing.map(i=>[i.n,i.c]))}};renderSheet()},
  delRec(id){if(!ui.sheet.confirmDel){ui.sheet.confirmDel=true;document.querySelector('.del-rec').textContent='בטוח? הקישו שוב כדי למחוק את המתכון';return}
    const r=S.my.find(x=>x.id===id);S.my=S.my.filter(x=>x.id!==id);S.week=S.week.filter(w=>w.id!==id);save();
    ui.sheet=null;ui.open=null;render();toast(`${r?r.name:'המתכון'} נמחק`)},
@@ -643,7 +707,7 @@ const A={
  orderOpen(){ui.sheet={type:'order'};renderSheet()},
  mv(v){const[i,d]=v.split('|').map(Number);const o=S.order;[o[i],o[i+d]]=[o[i+d],o[i]];save();render()},
  addOpen(){ui.sheet={type:'add',step:'choose'};renderSheet()},
- addM(v){if(v==='manual'){ui.sheet.step='review';ui.sheet.draft={name:'',cat:'עוף',serv:4,time:'',ing:'',steps:''}}else ui.sheet.step=v;renderSheet()},
+ addM(v){ui.sheet.err='';if(v==='manual'){ui.sheet.step='review';ui.sheet.draft={name:'',cat:'עוף',serv:4,time:'',ing:'',steps:''}}else ui.sheet.step=v;renderSheet()},
  samples(){for(const r of JSON.parse(JSON.stringify(MY)))if(!S.my.some(x=>x.id===r.id))S.my.push(r);save();render()},
  async backup(){const f=new File([JSON.stringify(S,null,1)],'recipes-backup-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'});
    if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
@@ -657,22 +721,26 @@ document.addEventListener('input',e=>{
     if(!v){g.textContent='';return}const p=parseLine(v+' ');g.textContent=`יתווסף למחלקה: ${CATS[guess(p.n||v)]}${p.q!=null?` · כמות: ${qtyStr(p)}`:''}`}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='photoIn'&&e.target.files.length)aiPhotos(e.target.files);
   if(e.target.classList.contains('qty')){const it=S.list.find(i=>i.id===e.target.dataset.id);Object.assign(it,parseQU(e.target.value));save();e.target.value=qtyStr(it)}
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(f.id==='codeForm'){const b=f.querySelector('button'),er=document.getElementById('codeErr');const c=document.getElementById('codeIn').value.toLowerCase().replace(/[^0-9a-f]/g,'');
     er.hidden=true;b.disabled=true;b.textContent='מתחבר…';
     connect(c).then(()=>toast('מחובר!')).catch(x=>{er.textContent=x.wrongCode?'הקוד לא נכון. בדקו שהעתקתם את כולו.':'לא הצלחנו להתחבר. בדקו את האינטרנט ונסו שוב.';er.hidden=false;b.disabled=false;b.textContent='כניסה'});return}
+  if(f.id==='creditForm'){const s=ui.sheet,v=+document.getElementById('creditIn').value;s.d=null;renderSheet();
+    rpc('food_credit',{p_code:code,p_set:v}).then(d=>{s.d=d;toast('היתרה עודכנה')},()=>s.err='העדכון לא נשמר. נסו שוב.').then(()=>{if(ui.sheet===s)renderSheet()});return}
   if(f.id==='addForm'){const inp=document.getElementById('addInput');const v=inp.value.trim();if(!v)return;const p=parseLine(v);
     addToList([{...p,c:guess(p.n)}]);render();toast(`${p.n} נוסף לרשימה`);document.getElementById('addInput').focus()}
   if(f.id==='stForm'){const v=document.getElementById('stInput').value.trim();if(!v)return;S.staples.push({n:v,c:guess(v)});save();render();document.getElementById('stInput').focus()}
   if(f.id==='recForm'){const g=id=>document.getElementById(id).value.trim();const name=g('f-name');if(!name)return;
-    const ing=g('f-ing').split('\n').map(s=>s.trim()).filter(Boolean).map(l=>{const p=parseLine(l);return{...p,c:guess(p.n)}});
+    const ing=g('f-ing').split('\n').map(s=>s.trim()).filter(Boolean).map(l=>{const p=parseLine(l);return{...p,c:ui.sheet.draft.cats?.[p.n]||guess(p.n)}});
     const fields={name,cat:g('f-cat'),serv:+g('f-serv')||4,time:+g('f-time')||null,ing,steps:g('f-steps').split('\n').map(s=>s.trim()).filter(Boolean)};
+    const d=ui.sheet.draft;fields.nut=g('f-ing')===d.ing.trim()&&fields.serv===+d.serv&&d.nut||null;
     if(ui.sheet.editId){const r=S.my.find(x=>x.id===ui.sheet.editId);Object.assign(r,fields);S.week.forEach(w=>{if(w.id===r.id)w.serv=r.serv});
-      save();ui.sheet=null;ui.open=r.id;render();toast('השינויים נשמרו');return}
-    const r={id:'m'+uid(),...fields,nut:null};
-    S.my.unshift(r);save();ui.sheet=null;ui.tab='my';ui.open=r.id;ui.q='';render();scrollTo(0,0);toast('המתכון נשמר')}
+      save();ui.sheet=null;ui.open=r.id;if(!r.nut)aiNut(r.id);render();toast('השינויים נשמרו');return}
+    const r={id:'m'+uid(),...fields};
+    S.my.unshift(r);save();ui.sheet=null;ui.tab='my';ui.open=r.id;ui.q='';if(!r.nut)aiNut(r.id);render();scrollTo(0,0);toast('המתכון נשמר')}
 });
 render();sync();
 setInterval(()=>{if(!document.hidden)sync()},4000);

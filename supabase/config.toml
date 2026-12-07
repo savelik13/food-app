@@ -1,0 +1,5 @@
+project_id = "qbpudagybniwztlkbfgo"
+
+# The function checks the household code itself.
+[functions.ai]
+verify_jwt = false
